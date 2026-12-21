@@ -11,12 +11,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: ds2-camera-prebuild-v3
+  group: ds2-camera-prebuild-v4
   cancel-in-progress: false
 
 jobs:
   extract-and-test:
-    name: Extract original modules and test native camera path
+    name: Extract, reconstruct profile and patch camera
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -27,7 +27,7 @@ jobs:
 
       - name: Download original IPA
         env:
-          DS2_IPA_URL: ${{ secrets.DS2_IPA_URL }}
+          DS2_IPA_URL: \${{ secrets.DS2_IPA_URL }}
         run: |
           set -euo pipefail
           python3 - <<'PY' > "$RUNNER_TEMP/ds2-url"
@@ -47,32 +47,13 @@ jobs:
           file "$RUNNER_TEMP/Darksiders2-source.ipa"
           unzip -tq "$RUNNER_TEMP/Darksiders2-source.ipa"
 
-      - name: Inspect original app identity and shader resources
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/ds2-ipa-meta"
-          python3 - "$RUNNER_TEMP/Darksiders2-source.ipa" "$RUNNER_TEMP/ds2-ipa-meta/ipa-metadata.json" <<'PY'
-          import json, plistlib, sys, zipfile
-          z = zipfile.ZipFile(sys.argv[1])
-          names = z.namelist()
-          apps = [n for n in names if n.startswith("Payload/") and n.endswith(".app/Info.plist") and "/Frameworks/" not in n]
-          frameworks = [n for n in names if n.endswith(".framework/Info.plist")]
-          if len(apps) != 1: raise SystemExit(f"expected one app Info.plist, found {apps}")
-          app = plistlib.loads(z.read(apps[0]))
-          fw = {p: plistlib.loads(z.read(p)) for p in frameworks}
-          msl = [{"path": p, "size": z.getinfo(p).file_size} for p in names if "/msl/" in p and not p.endswith("/")]
-          romfs_id = next((p for p in names if p.endswith("/romfs.id")), None)
-          meta = {"app_path": apps[0].rsplit("/", 1)[0], "app": {k: app.get(k) for k in ("CFBundleIdentifier", "CFBundleExecutable", "CFBundleDisplayName", "CFBundleShortVersionString", "MinimumOSVersion", "DMTitleID", "DMChain", "UIFileSharingEnabled")}, "frameworks": {p: {k: v.get(k) for k in ("CFBundleIdentifier", "CFBundleExecutable", "CFBundleVersion")} for p, v in fw.items()}, "msl": msl, "romfs_id_path": romfs_id, "romfs_id": z.read(romfs_id).decode("utf-8", "replace") if romfs_id else None}
-          open(sys.argv[2], "w").write(json.dumps(meta, indent=2) + "\n")
-          print(json.dumps(meta, indent=2))
-          PY
-      - name: Inspect original IPA app and framework layout
+      - name: Inspect original app metadata
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/ipa-inspect"
-          python3 - "$RUNNER_TEMP/Darksiders2-source.ipa" "$RUNNER_TEMP/ipa-inspect/inventory.txt" "$RUNNER_TEMP/ipa-inspect" <<'PY'
-          import json, plistlib, sys, zipfile, pathlib
-          ipa, report, out = sys.argv[1:]
+          python3 - "$RUNNER_TEMP/Darksiders2-source.ipa" "$RUNNER_TEMP/ipa-inspect/inventory.txt" <<'PY'
+          import json, plistlib, sys, zipfile
+          ipa, report = sys.argv[1:]
           lines = []
           with zipfile.ZipFile(ipa) as z:
               names = z.namelist()
@@ -83,31 +64,17 @@ jobs:
               lines += [f'{n}\t{z.getinfo(n).file_size}' for n in names if n.startswith(app+'/')]
               lines += ['--- FRAMEWORK CONTENTS ---']
               lines += [f'{n}\t{z.getinfo(n).file_size}' for n in names if n.startswith(fw+'/')]
-              for p in (app+'/Info.plist', fw_info):
-                  obj = plistlib.loads(z.read(p))
-                  lines += ['--- '+p+' ---', json.dumps(obj, default=str, sort_keys=True)]
-              for p in (fw+'/profile.tsv', fw+'/game.manifest.json'):
-                  if p in names:
-                      dest = pathlib.Path(out)/pathlib.Path(p).name
-                      dest.write_bytes(z.read(p))
-                      lines.append('EXTRACTED '+str(dest))
-              for p in (fw+'/profile.tsv', fw+'/game.manifest.json', fw+'/dm/env.txt', fw+'/dm/launcher.json', fw+'/dm/main.fixups.tsv'):
+              for p in (fw+'/profile.tsv', fw+'/game.manifest.json', fw+'/dm/env.txt', fw+'/dm/main.fixups.tsv'):
                   if p in names:
                       lines += ['--- CONTENT '+p+' ---', z.read(p).decode('utf-8','replace')]
-              for p in (app+'/DmShell', fw+'/'+plistlib.loads(z.read(fw_info)).get('CFBundleExecutable','')):
-                  if p in names:
-                      dest = pathlib.Path(out)/pathlib.Path(p).name
-                      dest.write_bytes(z.read(p))
-                      lines.append('EXTRACTED '+str(dest))
-          pathlib.Path(report).write_text('\n'.join(lines)+'\n')
-          print(pathlib.Path(report).read_text())
+              p = fw+'/dm/c1_full.tsv'
+              if p in names:
+                  lines += ['--- HEADER '+p+' ---', z.read(p).decode('utf-8','replace').splitlines()[0]]
+          open(report,'w').write('\n'.join(lines)+'\n')
+          print(open(report).read())
           PY
-          file "$RUNNER_TEMP/ipa-inspect"/* || true
-          for bin in "$RUNNER_TEMP/ipa-inspect"/DmShell "$RUNNER_TEMP/ipa-inspect"/DmGame*; do
-            [ -f "$bin" ] || continue
-            strings -a "$bin" | grep -Ei 'dm_camera_touch|DmGamepad|dm_touch_set|gate_obs_set|DM_GAME_MEM_RESERVE|DMTitleID' | head -80 > "$bin.symbol-hints.txt" || true
-          done
-      - name: Extract embedded game modules from the IPA
+
+      - name: Extract embedded game modules
         run: |
           set -euo pipefail
           python3 dm/ios/tools/extract_ipa_modules.py \
@@ -116,73 +83,58 @@ jobs:
           import json, sys
           m = json.load(open(sys.argv[1]))
           mods = {x["module"]: x for x in m["modules"]}
-          assert "main" in mods, sorted(mods)
+          assert {"main", "sdk", "subsdk0"} <= set(mods), sorted(mods)
           print("Extracted modules:", ", ".join(sorted(mods)))
           print("Main image bytes:", mods["main"]["size"])
           PY
 
-      - name: Reconstruct game profile and verify shader-chain inputs
+      - name: Reconstruct exact game profile and verify shader inputs
         run: |
           set -euo pipefail
-          python3 dm/ios/tools/ds2_profile_from_ipa.py "$RUNNER_TEMP/Darksiders2-source.ipa" "$RUNNER_TEMP/ds2-profile/010071800BA98000" "$RUNNER_TEMP/ds2-work"
-          DM_GAMES_DIR="$RUNNER_TEMP/ds2-profile" DM_GAME=010071800BA98000 python3 dm/gfx/tools/dmsh_chain.py --inputs | tee "$RUNNER_TEMP/ds2-profile-inputs.txt"
+          python3 dm/ios/tools/ds2_profile_from_ipa.py \
+            "$RUNNER_TEMP/Darksiders2-source.ipa" \
+            "$RUNNER_TEMP/ds2-profile/010071800BA98000" \
+            "$RUNNER_TEMP/ds2-work"
+          DM_GAMES_DIR="$RUNNER_TEMP/ds2-profile" DM_GAME=010071800BA98000 \
+            python3 dm/gfx/tools/dmsh_chain.py --inputs | tee "$RUNNER_TEMP/ds2-profile-inputs.txt"
           python3 - "$RUNNER_TEMP/ds2-profile/010071800BA98000/c1_full.tsv" "$RUNNER_TEMP/ds2-profile-inputs.txt" <<'PY'
           import re, sys
           head = open(sys.argv[1], encoding='utf-8').readline().strip()
           digest = open(sys.argv[2], encoding='utf-8').read().strip()
-          m = re.search(r'^# chain b-e35f77e5041d inputs ([0-9a-f]{12})        run: |
-          set -euo pipefail
-          python3 dm/ios/tools/patch_ds2_camera.py "$RUNNER_TEMP/ds2-extracted"
-          cp "$RUNNER_TEMP/ds2-extracted/dm"/main.{gates,cuts,obs}.tsv "$RUNNER_TEMP/ds2-extracted/patched/"
-          python3 dm/ios/tools/gen_embed.py "$RUNNER_TEMP/ds2-extracted/patched" "$RUNNER_TEMP/ds2-extracted/embed.S" main sdk subsdk0 > "$RUNNER_TEMP/ds2-extracted/embed.flags"
-          grep -q 'Darksiders II native touch camera' "$RUNNER_TEMP/ds2-extracted/dm/main.obs.tsv"
-          echo "Native camera gate patched and all guest modules passed embed generation."
-      - name: Upload prebuild diagnostics and extracted modules
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ds2-camera-prebuild
-          path: |
-            ${{ runner.temp }}/ds2-extracted/
-            ${{ runner.temp }}/ds2-profile/
-            ${{ runner.temp }}/ds2-work/
-            ${{ runner.temp }}/ds2-profile-inputs.txt
-            ${{ runner.temp }}/ipa-inspect/
-            ${{ runner.temp }}/ipa-inventory.txt
-            ${{ runner.temp }}/ds2-ipa-meta/
-            ${{ runner.temp }}/ipa-inspect/
-          if-no-files-found: warn
-          compression-level: 1
-
-, head)
+          m = re.search(r'^# chain b-e35f77e5041d inputs ([0-9a-f]{12})$', head)
           if not m:
               raise SystemExit('c1_full.tsv does not declare the original e35f77e5041d chain: '+head)
           print('Original shader input digest:', m.group(1))
           print('Reconstructed profile digest:', digest)
           if m.group(1) != digest:
-              raise SystemExit('Reconstructed game profile does not match the shader tables in the supplied IPA')
+              raise SystemExit('Reconstructed profile does not match the IPA shader tables')
           PY
-          DM_GAMES_DIR="$RUNNER_TEMP/ds2-profile" python3 dm/games/game.py header 010071800BA98000 "$RUNNER_TEMP/ds2-profile/game_profile.h"
-          echo 'Game profile reconstructed and shader inputs match the supplied IPA.'
+          DM_GAMES_DIR="$RUNNER_TEMP/ds2-profile" \
+            python3 dm/games/game.py header 010071800BA98000 "$RUNNER_TEMP/ds2-profile/game_profile.h"
+          echo "Exact Darksiders II game profile reconstructed."
+
       - name: Apply native camera observation gate
         run: |
           set -euo pipefail
           python3 dm/ios/tools/patch_ds2_camera.py "$RUNNER_TEMP/ds2-extracted"
           cp "$RUNNER_TEMP/ds2-extracted/dm"/main.{gates,cuts,obs}.tsv "$RUNNER_TEMP/ds2-extracted/patched/"
-          python3 dm/ios/tools/gen_embed.py "$RUNNER_TEMP/ds2-extracted/patched" "$RUNNER_TEMP/ds2-extracted/embed.S" main sdk subsdk0 > "$RUNNER_TEMP/ds2-extracted/embed.flags"
+          python3 dm/ios/tools/gen_embed.py \
+            "$RUNNER_TEMP/ds2-extracted/patched" \
+            "$RUNNER_TEMP/ds2-extracted/embed.S" main sdk subsdk0 \
+            > "$RUNNER_TEMP/ds2-extracted/embed.flags"
           grep -q 'Darksiders II native touch camera' "$RUNNER_TEMP/ds2-extracted/dm/main.obs.tsv"
-          echo "Native camera gate patched and all guest modules passed embed generation."
-      - name: Upload prebuild diagnostics and extracted modules
+          echo "Native camera gate patched; all guest modules passed embed generation."
+
+      - name: Upload diagnostics and patched modules
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ds2-camera-prebuild
           path: |
-            ${{ runner.temp }}/ds2-extracted/
-            ${{ runner.temp }}/ipa-inspect/
-            ${{ runner.temp }}/ipa-inventory.txt
-            ${{ runner.temp }}/ds2-ipa-meta/
-            ${{ runner.temp }}/ipa-inspect/
+            \${{ runner.temp }}/ds2-extracted/
+            \${{ runner.temp }}/ds2-profile/
+            \${{ runner.temp }}/ds2-work/
+            \${{ runner.temp }}/ds2-profile-inputs.txt
+            \${{ runner.temp }}/ipa-inspect/
           if-no-files-found: warn
           compression-level: 1
-
