@@ -17,6 +17,12 @@ jobs:
     env:
       UPSTREAM_REF: 4a226034aec17df6577aa6a1b7dd2e41eddb97aa
     steps:
+      - name: Checkout camera integration patch
+        uses: actions/checkout@v4
+        with:
+          ref: pr/ds2-native-camera-touch
+          path: camera-src
+          persist-credentials: false
       - uses: actions/checkout@v4
 
       - name: Validate framework workflow YAML
@@ -49,6 +55,16 @@ jobs:
             echo "Applying $patch"
             git -C "$SRC" am -3 "$NX2/patches/$patch"
           done < "$NX2/patches/series"
+          python3 - "camera-src/dm/ios/tools/ds2-camera-merge.patch.gz.b64" "$RUNNER_TEMP/ds2-camera-merge.patch" <<'PY'
+          import base64, gzip, pathlib, sys
+          encoded = pathlib.Path(sys.argv[1]).read_text().strip()
+          patch = gzip.decompress(base64.b64decode(encoded, validate=True))
+          pathlib.Path(sys.argv[2]).write_bytes(patch)
+          print("Camera patch bytes:", len(patch))
+          PY
+          git -C "$SRC" apply --check "$RUNNER_TEMP/ds2-camera-merge.patch"
+          git -C "$SRC" apply "$RUNNER_TEMP/ds2-camera-merge.patch"
+          make -C "$SRC/dm/host/tests" GAME=010071800BA98000 -j3 run
           git -C "$SRC" log -1 --oneline > "$RUNNER_TEMP/source-head.txt"
           git -C "$SRC" status --short > "$RUNNER_TEMP/source-status.txt"
           echo "Patched source head: $(cat "$RUNNER_TEMP/source-head.txt")"
@@ -63,6 +79,7 @@ jobs:
             ${{ runner.temp }}/nxnative-src/dm/host/hle_hid.c
             ${{ runner.temp }}/nxnative-src/dm/ios/Sources/DmGamepad.m
             ${{ runner.temp }}/nxnative-src/dm/ios/Sources/GameMenu.swift
+            ${{ runner.temp }}/nxnative-src/dm/ios/Sources/DmGameMenu.h
             ${{ runner.temp }}/nxnative-src/dm/ios/tools/build_ipa.sh
             ${{ runner.temp }}/nxnative-src/dm/ios/project-framework.yml
             ${{ runner.temp }}/nxnative-src/dm/ios/tools/gen_objc_namespace.py
@@ -70,6 +87,7 @@ jobs:
             ${{ runner.temp }}/nxnative-src/dm/gfx/nvn/dmsh_chain.h
             ${{ runner.temp }}/nxnative-src/dm/games/game.py
             ${{ runner.temp }}/nxnative-src/dm/games/settings.py
+            ${{ runner.temp }}/nxnative-src/dm/games/010071800BA98000/patches.py
             ${{ runner.temp }}/nxnative-src/docs/env_switches.tsv
             ${{ runner.temp }}/source-head.txt
             ${{ runner.temp }}/source-status.txt
