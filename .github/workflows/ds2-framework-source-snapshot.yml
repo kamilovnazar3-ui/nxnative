@@ -1,0 +1,72 @@
+name: Darksiders II framework source snapshot
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ds2-framework-source-snapshot.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      UPSTREAM_REF: 4a226034aec17df6577aa6a1b7dd2e41eddb97aa
+    steps:
+      - name: Reconstruct NX2Apple patched source
+        run: |
+          set -euo pipefail
+          SRC="$RUNNER_TEMP/nxnative-src"
+          NX2="$RUNNER_TEMP/nx2apple-patches"
+          git clone --filter=blob:none --no-checkout https://github.com/seedds/nxnative.git "$SRC"
+          git -C "$SRC" sparse-checkout init --no-cone
+          git clone --filter=blob:none --depth 1 --sparse https://github.com/LNPANDY/NX2Apple.git "$NX2"
+          git -C "$NX2" sparse-checkout set patches
+          PATCH_BASE="$(tr -d '\r\n' < "$NX2/.upstream-ref")"
+          test "$PATCH_BASE" = "$UPSTREAM_REF"
+          {
+            printf '%s\n' '/dm/host/**' '/dm/ios/**' '/dm/tools/**' '/dm/gfx/**' '/dm/games/game.py' '/dm/games/settings.py' '/dm/games/010071800BA98000/**' '/third_party/**' '/Makefile' '/.gitmodules' '/README.md'
+            for patch in "$NX2"/patches/*.patch; do
+              grep -h '^diff --git a/' "$patch" | awk '{ p=$3; sub(/^a\//,"",p); print "/" p }'
+            done
+          } | sort -u > "$RUNNER_TEMP/sparse-patterns"
+          git -C "$SRC" sparse-checkout set --no-cone --stdin < "$RUNNER_TEMP/sparse-patterns"
+          git -C "$SRC" fetch --filter=blob:none origin "$UPSTREAM_REF"
+          git -C "$SRC" checkout "$UPSTREAM_REF"
+          git -C "$SRC" config user.name "ChatGPT Build"
+          git -C "$SRC" config user.email "build@users.noreply.github.com"
+          while IFS= read -r patch; do
+            case "$patch" in ''|\#*) continue ;; esac
+            echo "Applying $patch"
+            git -C "$SRC" am -3 "$NX2/patches/$patch"
+          done < "$NX2/patches/series"
+          git -C "$SRC" log -1 --oneline > "$RUNNER_TEMP/source-head.txt"
+          git -C "$SRC" status --short > "$RUNNER_TEMP/source-status.txt"
+          echo "Patched source head: $(cat "$RUNNER_TEMP/source-head.txt")"
+
+      - name: Upload framework source files for camera integration
+        uses: actions/upload-artifact@v4
+        with:
+          name: ds2-framework-source-snapshot
+          path: |
+            ${{ runner.temp }}/nxnative-src/dm/host/dm.h
+            ${{ runner.temp }}/nxnative-src/dm/host/front.h
+            ${{ runner.temp }}/nxnative-src/dm/host/hle_hid.c
+            ${{ runner.temp }}/nxnative-src/dm/ios/Sources/DmGamepad.m
+            ${{ runner.temp }}/nxnative-src/dm/ios/Sources/GameMenu.swift
+            ${{ runner.temp }}/nxnative-src/dm/ios/tools/build_ipa.sh
+            ${{ runner.temp }}/nxnative-src/dm/ios/project-framework.yml
+            ${{ runner.temp }}/nxnative-src/dm/ios/tools/gen_objc_namespace.py
+            ${{ runner.temp }}/nxnative-src/dm/ios/framework/
+            ${{ runner.temp }}/nxnative-src/dm/gfx/nvn/dmsh_chain.h
+            ${{ runner.temp }}/nxnative-src/dm/games/game.py
+            ${{ runner.temp }}/nxnative-src/dm/games/settings.py
+            ${{ runner.temp }}/nxnative-src/docs/env_switches.tsv
+            ${{ runner.temp }}/source-head.txt
+            ${{ runner.temp }}/source-status.txt
+          if-no-files-found: error
+          compression-level: 1
