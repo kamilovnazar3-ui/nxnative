@@ -11,13 +11,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: ds2-camera-framework-v2
+  group: ds2-camera-framework-v3
   cancel-in-progress: false
 
 jobs:
   build-framework-ipa:
     name: Rebuild DmGame framework and repack original IPA
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 120
     env:
       GAME: 010071800BA98000
