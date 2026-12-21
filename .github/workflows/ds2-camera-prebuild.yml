@@ -17,10 +17,8 @@ concurrency:
 jobs:
   extract-and-test:
     name: Extract original modules and test native camera path
-    runs-on: xcode-27
-    timeout-minutes: 45
-    env:
-      GAME: 010015100B514000
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -71,12 +69,6 @@ jobs:
           python3 dm/ios/tools/gen_embed.py "$RUNNER_TEMP/ds2-extracted/patched" "$RUNNER_TEMP/ds2-extracted/embed.S" main sdk subsdk0 > "$RUNNER_TEMP/ds2-extracted/embed.flags"
           grep -q 'Darksiders II native touch camera' "$RUNNER_TEMP/ds2-extracted/dm/main.obs.tsv"
           echo "Native camera gate patched and all guest modules passed embed generation."
-      - name: Run host HID and memory unit tests
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/ds2-test-logs"
-          make -C dm/host/tests GAME="$GAME" -j3 run 2>&1 | tee "$RUNNER_TEMP/ds2-test-logs/host-tests.log"
-
       - name: Upload prebuild diagnostics and extracted modules
         if: always()
         uses: actions/upload-artifact@v4
@@ -87,3 +79,27 @@ jobs:
             ${{ runner.temp }}/ds2-test-logs/
           if-no-files-found: warn
           compression-level: 1
+
+  host-tests:
+    name: Host HID and memory unit tests
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      GAME: 010015100B514000
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pr/ds2-native-camera-touch
+          persist-credentials: false
+      - name: Run host HID and memory unit tests
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ds2-test-logs"
+          make -C dm/host/tests GAME="$GAME" -j3 run 2>&1 | tee "$RUNNER_TEMP/ds2-test-logs/host-tests.log"
+      - name: Upload host test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ds2-camera-host-tests
+          path: ${{ runner.temp }}/ds2-test-logs/
+          if-no-files-found: warn
