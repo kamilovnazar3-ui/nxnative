@@ -34,7 +34,7 @@ jobs:
         run: |
           set -euo pipefail
           echo 'DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer' >> "$GITHUB_ENV"
-          export DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer
+          export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version | grep -q '^26'
           curl --location --fail --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o "$RUNNER_TEMP/xcodegen.zip"
@@ -64,7 +64,7 @@ jobs:
               while IFS= read -r line; do
                 path=${line#diff --git a/}
                 path=${path%% b/*}
-                printf "/%s\\n" "$path"
+                printf "/%s\n" "$path"
               done < <(grep -h '^diff --git a/' "$patch")
           } | sort -u > "$RUNNER_TEMP/sparse-patterns"
           git -C "$SRC" sparse-checkout set --no-cone --stdin < "$RUNNER_TEMP/sparse-patterns"
