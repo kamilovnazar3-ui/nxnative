@@ -17,7 +17,7 @@ concurrency:
 jobs:
   build-framework-ipa:
     name: Rebuild DmGame framework and repack original IPA
-    runs-on: xcode-27
+    runs-on: macos-15-intel
     timeout-minutes: 120
     env:
       GAME: 010071800BA98000
