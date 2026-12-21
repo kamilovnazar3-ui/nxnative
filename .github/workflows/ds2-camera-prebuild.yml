@@ -91,6 +91,9 @@ jobs:
                       dest = pathlib.Path(out)/pathlib.Path(p).name
                       dest.write_bytes(z.read(p))
                       lines.append('EXTRACTED '+str(dest))
+              for p in (fw+'/profile.tsv', fw+'/game.manifest.json', fw+'/dm/env.txt', fw+'/dm/launcher.json', fw+'/dm/main.fixups.tsv'):
+                  if p in names:
+                      lines += ['--- CONTENT '+p+' ---', z.read(p).decode('utf-8','replace')]
               for p in (app+'/DmShell', fw+'/'+plistlib.loads(z.read(fw_info)).get('CFBundleExecutable','')):
                   if p in names:
                       dest = pathlib.Path(out)/pathlib.Path(p).name
@@ -133,6 +136,7 @@ jobs:
           name: ds2-camera-prebuild
           path: |
             ${{ runner.temp }}/ds2-extracted/
+            ${{ runner.temp }}/ipa-inspect/
             ${{ runner.temp }}/ipa-inventory.txt
             ${{ runner.temp }}/ds2-ipa-meta/
             ${{ runner.temp }}/ipa-inspect/
