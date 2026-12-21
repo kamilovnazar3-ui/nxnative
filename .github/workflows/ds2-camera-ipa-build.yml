@@ -1,0 +1,176 @@
+name: Build Darksiders II native camera IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ds2-camera-ipa-build.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ds2-camera-ipa-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build unsigned iOS IPA with native camera touch
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pr/ds2-native-camera-touch
+          persist-credentials: false
+
+      - name: Select Xcode 26 and install build tools
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode_26.3.app
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          xcrun --sdk iphoneos --show-sdk-version | grep -q '^26\.'
+          command -v xcodegen >/dev/null || brew install xcodegen
+          python3 -m venv "$RUNNER_TEMP/font-venv"
+          "$RUNNER_TEMP/font-venv/bin/python" -m pip install --upgrade pip fonttools
+
+      - name: Download original IPA
+        env:
+          DS2_IPA_URL: ${{ secrets.DS2_IPA_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "\${DS2_IPA_URL:-}" ]; then echo "::error::DS2_IPA_URL is missing"; exit 1; fi
+          DOWNLOAD_URL=$(python3 - "$DS2_IPA_URL" <<'PY'
+          import sys
+          from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
+          u = urlsplit(sys.argv[1])
+          q = dict(parse_qsl(u.query, keep_blank_values=True))
+          q["dl"] = "1"
+          print(urlunsplit((u.scheme, u.netloc, u.path, urlencode(q), u.fragment)))
+          PY
+          )
+          curl --location --fail --silent --show-error --retry 3 --retry-all-errors --connect-timeout 30 --max-time 900 \
+            "$DOWNLOAD_URL" -o "$RUNNER_TEMP/Darksiders2-source.ipa"
+          unzip -tq "$RUNNER_TEMP/Darksiders2-source.ipa"
+
+      - name: Reconstruct exact Darksiders profile and resources
+        run: |
+          set -euo pipefail
+          python3 dm/ios/tools/ds2_profile_from_ipa.py \
+            "$RUNNER_TEMP/Darksiders2-source.ipa" \
+            "$RUNNER_TEMP/ds2-profile/010071800BA98000" \
+            "$RUNNER_TEMP/ds2-work"
+          python3 dm/ios/tools/extract_ipa_modules.py \
+            "$RUNNER_TEMP/Darksiders2-source.ipa" "$RUNNER_TEMP/ds2-extracted"
+          DM_GAMES_DIR="$RUNNER_TEMP/ds2-profile" DM_GAME=010071800BA98000 \
+            python3 dm/gfx/tools/dmsh_chain.py --inputs | tee "$RUNNER_TEMP/ds2-profile-inputs.txt"
+          DM_GAMES_DIR="$RUNNER_TEMP/ds2-profile" \
+            python3 dm/games/game.py header 010071800BA98000 "$RUNNER_TEMP/ds2-profile/game_profile.h"
+          echo "Original game profile reconstructed; original runtime shader tables retained."
+
+      - name: Patch the exact main module and generate embedded segments
+        run: |
+          set -euo pipefail
+          python3 dm/ios/tools/patch_ds2_camera.py "$RUNNER_TEMP/ds2-extracted"
+          cp "$RUNNER_TEMP/ds2-extracted/dm"/main.{gates,cuts,obs}.tsv "$RUNNER_TEMP/ds2-extracted/patched/"
+          python3 dm/ios/tools/gen_embed.py \
+            "$RUNNER_TEMP/ds2-extracted/patched" \
+            "$RUNNER_TEMP/ds2-extracted/embed.S" main sdk subsdk0 \
+            > "$RUNNER_TEMP/ds2-extracted/embed.flags"
+          grep -q 'Darksiders II native touch camera' "$RUNNER_TEMP/ds2-extracted/dm/main.obs.tsv"
+
+      - name: Prepare original external shader chain
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("dm/gfx/nvn/dmsh_chain.h")
+          s = p.read_text()
+          s, n = re.subn(r'#define DMSH_CHAIN "[^"]+"', '#define DMSH_CHAIN "e35f77e5041d"', s)
+          if n != 1: raise SystemExit("could not pin original Darksiders shader chain")
+          p.write_text(s)
+          PY
+          mkdir -p "$RUNNER_TEMP/ds2-work/build/ios/dmsh_b/b-e35f77e5041d"
+          : > "$RUNNER_TEMP/ds2-work/build/ios/dmsh_b/b-e35f77e5041d/ds2_placeholder_b.metallib"
+          echo "The placeholder only satisfies build-time packaging checks; it is removed from the IPA. Runtime loads the original chain from Documents/msl."
+
+      - name: Build the iOS app and package the IPA
+        env:
+          GAME: 010071800BA98000
+          DM_GAMES_DIR: ${{ runner.temp }}/ds2-profile
+          DM_GAMES_FIRST: "1"
+          W: ${{ runner.temp }}/ds2-work
+          PATCHED: ${{ runner.temp }}/ds2-extracted/patched
+          ROMFS: ${{ runner.temp }}/ds2-work/data/v0/RomFS
+          MSL_IOS: ${{ runner.temp }}/ds2-work/build/ios/dmsh_b
+          AOC: ""
+          GFXAPI: nvn
+          V: e35f77e5041d
+          DM_TRUST_PREBUILT_MSL: "1"
+          DM_COPY_ROMFS: "NO"
+          DM_PSO_GPUS: none
+          DM_BUNDLE_ID: org.nxnative.shell
+          DM_DISPLAY_NAME: Darksiders 2
+          DM_APP_VERSION: "1.0.0"
+          DM_TEAM_ID: "0000000000"
+          DM_LANG: en-US
+          DM_SHOW_FPS: "0"
+          DM_ICON: ${{ runner.temp }}/ds2-work/icon.png
+          STD_FONT: ${{ runner.temp }}/ds2-work/standard.ttf
+          FONT_PY: ${{ runner.temp }}/font-venv/bin/python
+          DM_ENV_FILE: ${{ runner.temp }}/ds2-work/env.txt
+        run: |
+          set -euo pipefail
+          test -s "$DM_ICON"
+          test -s "$STD_FONT"
+          test -s "$W/data/v0/control.nacp"
+          test -f "$ROMFS/media/media.upak"
+          cd dm/ios
+          ./tools/build_ipa.sh "$RUNNER_TEMP/Darksiders2-NativeCamera.ipa" 2>&1 | tee "$RUNNER_TEMP/ds2-build.log"
+
+      - name: Remove the build-only placeholder and verify the IPA
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/Darksiders2-NativeCamera.ipa" "$RUNNER_TEMP/Darksiders2-NativeCamera-clean.ipa" <<'PY'
+          import plistlib, sys, zipfile
+          src, dst = sys.argv[1:]
+          with zipfile.ZipFile(src) as zin, zipfile.ZipFile(dst, "w", allowZip64=True) as zout:
+              for item in zin.infolist():
+                  if "/msl/" in item.filename:
+                      continue
+                  zout.writestr(item, zin.read(item.filename))
+          with zipfile.ZipFile(dst) as z:
+              bad = z.testzip()
+              if bad: raise SystemExit("bad ZIP entry: "+bad)
+              apps = [n for n in z.namelist() if n.startswith("Payload/") and n.endswith(".app/Info.plist")]
+              if len(apps) != 1: raise SystemExit(f"expected one app, found {apps}")
+              app = apps[0].rsplit("/",1)[0]
+              info = plistlib.loads(z.read(app+"/Info.plist"))
+              assert info.get("CFBundleIdentifier") == "org.nxnative.shell", info.get("CFBundleIdentifier")
+              assert info.get("DMChain") == "e35f77e5041d", info.get("DMChain")
+              assert not any(n.startswith(app+"/msl/") for n in z.namelist()), "placeholder MSL was not removed"
+              obs = app+"/dm/main.obs.tsv"
+              assert obs in z.namelist() and b"Darksiders II native touch camera" in z.read(obs)
+              exe = app+"/"+info["CFBundleExecutable"]
+              assert exe in z.namelist(), "built executable is missing"
+              print("IPA_OK", info.get("CFBundleIdentifier"), info.get("CFBundleExecutable"), info.get("DMChain"))
+              print("Executable bytes:", z.getinfo(exe).file_size)
+          PY
+          mv "$RUNNER_TEMP/Darksiders2-NativeCamera-clean.ipa" "$RUNNER_TEMP/Darksiders2-NativeCamera.ipa"
+          unzip -tq "$RUNNER_TEMP/Darksiders2-NativeCamera.ipa"
+          ls -lh "$RUNNER_TEMP/Darksiders2-NativeCamera.ipa"
+
+      - name: Upload installable IPA and build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Darksiders2-NativeCamera-IPA
+          path: |
+            ${{ runner.temp }}/Darksiders2-NativeCamera.ipa
+            ${{ runner.temp }}/ds2-build.log
+            ${{ runner.temp }}/ds2-profile-inputs.txt
+          if-no-files-found: warn
+          compression-level: 0
