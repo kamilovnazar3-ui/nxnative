@@ -80,9 +80,9 @@ jobs:
               fw_info = next(n for n in names if n.endswith('.framework/Info.plist'))
               fw = fw_info.rsplit('/',1)[0]
               lines += ['APP '+app, 'FRAMEWORK '+fw, '--- APP CONTENTS ---']
-              lines += [f'{n}\\t{z.getinfo(n).file_size}' for n in names if n.startswith(app+'/')]
+              lines += [f'{n}\t{z.getinfo(n).file_size}' for n in names if n.startswith(app+'/')]
               lines += ['--- FRAMEWORK CONTENTS ---']
-              lines += [f'{n}\\t{z.getinfo(n).file_size}' for n in names if n.startswith(fw+'/')]
+              lines += [f'{n}\t{z.getinfo(n).file_size}' for n in names if n.startswith(fw+'/')]
               for p in (app+'/Info.plist', fw_info):
                   obj = plistlib.loads(z.read(p))
                   lines += ['--- '+p+' ---', json.dumps(obj, default=str, sort_keys=True)]
@@ -91,7 +91,7 @@ jobs:
                       dest = pathlib.Path(out)/pathlib.Path(p).name
                       dest.write_bytes(z.read(p))
                       lines.append('EXTRACTED '+str(dest))
-          pathlib.Path(report).write_text('\\n'.join(lines)+'\\n')
+          pathlib.Path(report).write_text('\n'.join(lines)+'\n')
           print(pathlib.Path(report).read_text())
           PY
           file "$RUNNER_TEMP/ipa-inspect"/* || true
