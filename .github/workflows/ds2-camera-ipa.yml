@@ -1,10 +1,10 @@
 name: Darksiders II IPA source validation
 
 on:
+  workflow_dispatch:
   push:
     branches:
-      - pr/ds2-native-camera-touch
-  workflow_dispatch:
+      - main
 
 permissions:
   contents: read
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   validate-source-ipa:
-    name: Validate uploaded Darksiders II IPA
+    name: Download and validate Darksiders II IPA
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -28,13 +28,35 @@ jobs:
             echo "::error::Repository secret DS2_IPA_URL is missing or empty."
             exit 1
           fi
-          if ! curl --location --fail --silent --show-error \
-              --retry 3 --retry-all-errors --connect-timeout 30 --max-time 600 \
-              "$DS2_IPA_URL" --output "$RUNNER_TEMP/Darksiders2-source.ipa" 2>/dev/null; then
-            echo "::error::Dropbox download failed. Check that DS2_IPA_URL is a direct, accessible shared link."
+          DOWNLOAD_URL=$(python3 - "$DS2_IPA_URL" <<'PY'
+          import sys
+          from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
+          u = urlsplit(sys.argv[1])
+          q = dict(parse_qsl(u.query, keep_blank_values=True))
+          q["dl"] = "1"
+          print(urlunsplit((u.scheme, u.netloc, u.path, urlencode(q), u.fragment)))
+          PY
+          )
+          RESULT=$(curl --location --fail --silent --show-error \
+            --retry 3 --retry-all-errors --connect-timeout 30 --max-time 600 \
+            --output "$RUNNER_TEMP/Darksiders2-source.ipa" \
+            --write-out '%{http_code} %{content_type}' "$DOWNLOAD_URL") || {
+              echo "::error::Dropbox rejected the download link. Make sure the file is shared with 'Anyone with the link' and the secret contains the full shared URL."
+              exit 1
+            }
+          echo "Dropbox response: $RESULT"
+          test -s "$RUNNER_TEMP/Darksiders2-source.ipa" || {
+            echo "::error::Dropbox returned an empty file."
+            exit 1
+          }
+          if ! file "$RUNNER_TEMP/Darksiders2-source.ipa" | grep -qi 'Zip archive'; then
+            echo "::error::Dropbox did not return an IPA/ZIP file. Update DS2_IPA_URL with the full shared link from Dropbox."
             exit 1
           fi
-          test -s "$RUNNER_TEMP/Darksiders2-source.ipa"
+          unzip -tq "$RUNNER_TEMP/Darksiders2-source.ipa" >/dev/null || {
+            echo "::error::Downloaded IPA is not a valid ZIP archive."
+            exit 1
+          }
           echo "Downloaded IPA size: $(stat -c '%s' "$RUNNER_TEMP/Darksiders2-source.ipa") bytes"
 
       - name: Verify IPA identity and camera-patch build
@@ -54,10 +76,10 @@ jobs:
               if manifest.get("title_id", "").lower() != expected_title.lower():
                   raise SystemExit(f"Wrong title ID: {manifest.get('title_id')}")
               fixups = z.read(f"{base}/dm/main.fixups.tsv").decode()
-              if f"# BUILD_ID\t{expected_build}" not in fixups:
+              if f"# BUILD_ID\\t{expected_build}" not in fixups:
                   raise SystemExit("Main module build ID does not match the verified camera-patch target.")
               profile = z.read(f"{base}/profile.tsv").decode()
-              if f"display_version\t{expected_build}" not in profile:
+              if f"display_version\\t{expected_build}" not in profile:
                   raise SystemExit("Runtime profile does not match the verified main build.")
               print(f"Title: {manifest.get('name')}")
               print(f"Title ID: {manifest.get('title_id')}")
