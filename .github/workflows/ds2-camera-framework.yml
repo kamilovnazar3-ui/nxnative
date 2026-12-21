@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ds2-camera-framework-v7
+  group: ds2-camera-framework-v8
   cancel-in-progress: true
 
 jobs:
