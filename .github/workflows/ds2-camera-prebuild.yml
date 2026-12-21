@@ -63,7 +63,7 @@ jobs:
           msl = [{"path": p, "size": z.getinfo(p).file_size} for p in names if "/msl/" in p and not p.endswith("/")]
           romfs_id = next((p for p in names if p.endswith("/romfs.id")), None)
           meta = {"app_path": apps[0].rsplit("/", 1)[0], "app": {k: app.get(k) for k in ("CFBundleIdentifier", "CFBundleExecutable", "CFBundleDisplayName", "CFBundleShortVersionString", "MinimumOSVersion", "DMTitleID", "DMChain", "UIFileSharingEnabled")}, "frameworks": {p: {k: v.get(k) for k in ("CFBundleIdentifier", "CFBundleExecutable", "CFBundleVersion")} for p, v in fw.items()}, "msl": msl, "romfs_id_path": romfs_id, "romfs_id": z.read(romfs_id).decode("utf-8", "replace") if romfs_id else None}
-          open(sys.argv[2], "w").write(json.dumps(meta, indent=2) + "\\n")
+          open(sys.argv[2], "w").write(json.dumps(meta, indent=2) + "\n")
           print(json.dumps(meta, indent=2))
           PY
       - name: Extract embedded game modules from the IPA
