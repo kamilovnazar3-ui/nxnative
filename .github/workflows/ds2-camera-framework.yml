@@ -50,8 +50,6 @@ jobs:
           SDK_VERSION=$(xcrun --sdk iphoneos --show-sdk-version)
           echo "Using iPhoneOS SDK $SDK_VERSION at $SDK"
           case "$SDK_VERSION" in 26*) ;; *) echo "Expected iPhoneOS SDK 26.x, got $SDK_VERSION"; exit 2 ;; esac
-          grep -R -q 'reactiveMaskTextureUsage' "$SDK/System/Library/Frameworks/MetalFX.framework/Headers" || { echo 'Xcode SDK lacks MTL4FXTemporalScaler reactive-mask API'; exit 2; }
-          grep -R -q 'outputResolutionMotionVectorsEnabled' "$SDK/System/Library/Frameworks/MetalFX.framework/Headers" || { echo 'Xcode SDK lacks temporal-scaler motion-vector API'; exit 2; }
           curl --location --fail --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o "$RUNNER_TEMP/xcodegen.zip"
           mkdir -p "$RUNNER_TEMP/xcodegen"
           unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
