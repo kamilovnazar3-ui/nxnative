@@ -226,6 +226,613 @@ jobs:
           printf 'game\t%s\ninputs\td6c765f1d3ab\n' "$GAME" > "$RUNNER_TEMP/work/msl/b-e35f77e5041d/inputs.tsv"
           : > "$RUNNER_TEMP/work/msl/b-e35f77e5041d/main_b.metallib"
 
+      - name: Pin Darksiders II shader ABI to original IPA chain
+        run: |
+          set -euo pipefail
+          HEADER="$RUNNER_TEMP/nxnative-src/dm/gfx/nvn/dmsh_chain.h"
+          python3 - "$HEADER" "$RUNNER_TEMP/ipa-original/dm/c1_full.tsv" <<'PY'
+          import pathlib, re, sys
+          header, c1 = map(pathlib.Path, sys.argv[1:])
+          first = c1.read_text().splitlines()[0].strip()
+          match = re.fullmatch(r'# chain b-([0-9a-f]{12}) inputs ([0-9a-f]{12})', first)
+          if not match:
+              raise SystemExit(f"Unexpected original Darksiders II c1_full stamp: {first}")
+          chain = match.group(1)
+          if chain != "e35f77e5041d":
+              raise SystemExit(f"Original IPA shader chain changed unexpectedly: {chain}")
+          source = header.read_text()
+          pattern = re.compile(r'(?m)^#define DMSH_CHAIN "[0-9a-f]{12}"        env:
+          GAME: 010071800BA98000
+          W: ${{ runner.temp }}/work
+          DM_GAMES_DIR: ${{ runner.temp }}/games
+          PATCHED: ${{ runner.temp }}/ds2-extracted/patched
+          ROMFS: ${{ runner.temp }}/work/data/romfs
+          MSL_IOS: ${{ runner.temp }}/work/msl
+          GFXAPI: nvn
+          V: e35f77e5041d
+          DM_COPY_ROMFS: 'NO'
+          DM_FRAMEWORK_ONLY: ${{ runner.temp }}/framework-output
+          DM_XCODE_DERIVED_DATA: ${{ runner.temp }}/xcode-derived
+        run: |
+          set -euo pipefail
+          SRC="$RUNNER_TEMP/nxnative-src"
+          python3 - "$SRC/dm/ios/tools/build_ipa.sh" <<'PY'
+          import pathlib, subprocess, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text().replace('PRODUCT_BUNDLE_IDENTIFIER="$DM_BUNDLE_ID.game"', 'PRODUCT_BUNDLE_IDENTIFIER="$DM_BUNDLE_ID.DmGame"')
+          p.write_text(s)
+          subprocess.run(["bash", "-n", str(p)], check=True)
+          PY
+          cd "$SRC"
+          export DM_BUNDLE_ID=org.nxnative.010071800ba98000
+          export DM_TEAM_ID=0000000000
+          export DM_PARTIAL_SHADERS=1
+          export DM_LANG=en-US
+          # Xcode 26.6 ships the iOS 26.5 SDK. Declare the iOS 27 protocol
+          # and descriptor property used by this source; preserve runtime availability guards.
+          python3 - "$SRC/dm/gfx/nvn/nvn_mtl.m" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          marker = "DS2_METALFX_IOS27_SDK_COMPAT"
+          if marker not in s:
+          
+              shim = '''// DS2_METALFX_IOS27_SDK_COMPAT: complete iOS 27 MetalFX declarations for SDK 26.
+              @protocol MTL4FXTemporalScaler <NSObject>
+              @property (nonatomic, readonly) MTLTextureUsage colorTextureUsage;
+              @property (nonatomic, readonly) MTLTextureUsage depthTextureUsage;
+              @property (nonatomic, readonly) MTLTextureUsage motionTextureUsage;
+              @property (nonatomic, readonly) MTLTextureUsage outputTextureUsage;
+              @property (nonatomic, readonly) MTLTextureUsage reactiveTextureUsage;
+              @property (nonatomic, readonly) MTLTextureUsage reactiveMaskTextureUsage;
+              @property (nonatomic) NSUInteger inputContentWidth;
+              @property (nonatomic) NSUInteger inputContentHeight;
+              @property (nonatomic, retain, nullable) id<MTLTexture> colorTexture;
+              @property (nonatomic, retain, nullable) id<MTLTexture> depthTexture;
+              @property (nonatomic, retain, nullable) id<MTLTexture> motionTexture;
+              @property (nonatomic, retain, nullable) id<MTLTexture> outputTexture;
+              @property (nonatomic, retain, nullable) id<MTLTexture> exposureTexture;
+              @property (nonatomic, retain, nullable) id<MTLTexture> reactiveMaskTexture;
+              @property (nonatomic) float preExposure;
+              @property (nonatomic) float jitterOffsetX;
+              @property (nonatomic) float jitterOffsetY;
+              @property (nonatomic) float motionVectorScaleX;
+              @property (nonatomic) float motionVectorScaleY;
+              @property (nonatomic) BOOL reset;
+              @property (nonatomic, getter=isDepthReversed) BOOL depthReversed;
+              @property (nonatomic, readonly) MTLPixelFormat colorTextureFormat;
+              @property (nonatomic, readonly) MTLPixelFormat depthTextureFormat;
+              @property (nonatomic, readonly) MTLPixelFormat motionTextureFormat;
+              @property (nonatomic, readonly) MTLPixelFormat reactiveMaskTextureFormat;
+              @property (nonatomic, readonly) MTLPixelFormat outputTextureFormat;
+              @property (nonatomic, readonly) NSUInteger inputWidth;
+              @property (nonatomic, readonly) NSUInteger inputHeight;
+              @property (nonatomic, readonly) NSUInteger outputWidth;
+              @property (nonatomic, readonly) NSUInteger outputHeight;
+              @property (nonatomic, readonly) float inputContentMinScale;
+              @property (nonatomic, readonly) float inputContentMaxScale;
+              @property (nonatomic, retain, nullable) id<MTLFence> fence;
+              @property (nonatomic) NSUInteger colorContentOffsetX;
+              @property (nonatomic) NSUInteger colorContentOffsetY;
+              @property (nonatomic) NSUInteger depthContentOffsetX;
+              @property (nonatomic) NSUInteger depthContentOffsetY;
+              @property (nonatomic) NSUInteger motionContentOffsetX;
+              @property (nonatomic) NSUInteger motionContentOffsetY;
+              @property (nonatomic) NSUInteger reactiveMaskContentOffsetX;
+              @property (nonatomic) NSUInteger reactiveMaskContentOffsetY;
+              @property (nonatomic) NSUInteger outputOffsetX;
+              @property (nonatomic) NSUInteger outputOffsetY;
+              - (void)encodeToCommandBuffer:(id<MTL4CommandBuffer>)commandBuffer;
+              @end
+              @interface MTLFXTemporalScalerDescriptor (DS2SDK27Compatibility)
+              @property (nonatomic) BOOL outputResolutionMotionVectorsEnabled;
+              @end
+              '''
+              import_line = "#import <MetalFX/MetalFX.h>"
+              if import_line not in s:
+                  raise SystemExit("MetalFX import anchor not found")
+              s = s.replace(import_line, import_line + "\n" + shim, 1)
+              p.write_text(s)
+          result = p.read_text()
+          if result.index(marker) < result.index(import_line) or not all(x in result for x in ("@protocol MTL4FXTemporalScaler <NSObject>", "outputResolutionMotionVectorsEnabled", "reactiveMaskTextureUsage")):
+              raise SystemExit("MetalFX SDK compatibility declarations failed validation")
+          print("Declared iOS 27 MetalFX protocol for SDK 26; runtime availability guards preserved")
+          PY
+          # Xcode 26 SDK does not declare iOS 27 CMMotionManager.deviceMotionBody.
+          # Rewrite every assignment to a runtime setter and import objc_msgSend correctly.
+          python3 - "$SRC/dm/ios/Sources/DmGamepad.m" <<'PY'
+          import pathlib, re, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          pattern = re.compile(r'([A-Za-z_][A-Za-z0-9_]*(?:[.][A-Za-z_][A-Za-z0-9_]*)*)[.]deviceMotionBody[ ]*=[ ]*([^;]+);')
+          s, count = pattern.subn(lambda m: '((void (*)(id, SEL, id))objc_msgSend)(' + m.group(1) + ', @selector(setDeviceMotionBody:), ' + m.group(2) + ');', s)
+          if count < 2:
+              raise SystemExit(f"Expected both deviceMotionBody assignments; converted {count}")
+          objc_import = "#import <objc/message.h>"
+          if objc_import not in s:
+              lines = s.splitlines()
+              core = lines.index("#import <CoreMotion/CoreMotion.h>")
+              lines.insert(core + 1, objc_import)
+              s = chr(10).join(lines) + chr(10)
+          if "deviceMotionBody =" in s or objc_import not in s:
+              raise SystemExit("Core Motion runtime compatibility patch failed validation")
+          p.write_text(s)
+          print(f"Converted {count} iOS 27 Core Motion assignments to runtime setter")
+          PY
+          bash dm/ios/tools/build_ipa.sh
+          FW="$RUNNER_TEMP/framework-output/DmGame010071800BA98000.framework"
+          test -x "$FW/DmGame010071800BA98000"
+
+      - name: Merge rebuilt framework into original shell IPA
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/unpacked"
+          unzip -q "$RUNNER_TEMP/Darksiders2-source.ipa" -d "$RUNNER_TEMP/unpacked"
+          APP="$RUNNER_TEMP/unpacked/Payload/DmShell.app"
+          FW="$APP/Frameworks/DmGame010071800BA98000.framework"
+          NEW="$RUNNER_TEMP/framework-output/DmGame010071800BA98000.framework"
+          test -d "$FW" && test -d "$NEW"
+          rsync -a "$NEW/" "$FW/"
+          cp "$RUNNER_TEMP/ipa-original/profile.tsv" "$FW/profile.tsv"
+          cp "$RUNNER_TEMP/ipa-original/game.manifest.json" "$FW/game.manifest.json"
+          if [ -f "$RUNNER_TEMP/ipa-original/dm/env.txt" ]; then cp "$RUNNER_TEMP/ipa-original/dm/env.txt" "$FW/dm/env.txt"; fi
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier org.nxnative.010071800ba98000.DmGame' "$FW/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleExecutable DmGame010071800BA98000' "$FW/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Set :DMTitleID 010071800BA98000' "$FW/Info.plist" || /usr/libexec/PlistBuddy -c 'Add :DMTitleID string 010071800BA98000' "$FW/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleDisplayName Darksiders II Deathinitive Edition' "$FW/Info.plist"
+          if ! grep -q '^DM_DS2_CAMERA_TOUCH=1$' "$FW/dm/env.txt" 2>/dev/null; then printf '\nDM_DS2_CAMERA_TOUCH=1\n' >> "$FW/dm/env.txt"; fi
+          codesign -d --entitlements :- "$APP" > "$RUNNER_TEMP/app-entitlements.plist" 2>/dev/null || true
+          if [ ! -s "$RUNNER_TEMP/app-entitlements.plist" ]; then printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict/></plist>\n' > "$RUNNER_TEMP/app-entitlements.plist"; fi
+          rm -rf "$FW/_CodeSignature"
+          codesign --force --sign - --timestamp=none "$FW"
+          codesign --force --sign - --entitlements "$RUNNER_TEMP/app-entitlements.plist" --timestamp=none "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          grep -q 'Darksiders II native touch camera' "$FW/dm/main.obs.tsv"
+          grep -q '^DM_DS2_CAMERA_TOUCH=1$' "$FW/dm/env.txt"
+
+      - name: Package and verify installable IPA
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/unpacked"
+          zip -qry "$RUNNER_TEMP/Darksiders2-native-camera.ipa" .
+          unzip -tq "$RUNNER_TEMP/Darksiders2-native-camera.ipa"
+          python3 - "$RUNNER_TEMP/Darksiders2-source.ipa" "$RUNNER_TEMP/Darksiders2-native-camera.ipa" <<'PY'
+          import plistlib, sys, zipfile
+          original, built = map(zipfile.ZipFile, sys.argv[1:])
+          names = set(built.namelist())
+          fw_info = next(n for n in names if n.endswith('DmGame010071800BA98000.framework/Info.plist'))
+          fw = fw_info.rsplit('/',1)[0]
+          info = plistlib.loads(built.read(fw_info))
+          assert info.get('CFBundleIdentifier') == 'org.nxnative.010071800ba98000.DmGame', info.get('CFBundleIdentifier')
+          assert info.get('DMTitleID') == '010071800BA98000'
+          assert fw+'/game.manifest.json' in names and fw+'/profile.tsv' in names
+          assert fw+'/dm/main.obs.tsv' in names and fw+'/dm/env.txt' in names
+          changed = [n for n in names if n not in original.namelist()]
+          print('Verified framework:', fw)
+          print('New IPA entries:', len(changed))
+          print('IPA bytes:', sum(i.file_size for i in built.infolist()))
+          PY
+
+      - name: Upload final Darksiders II IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Darksiders2-native-camera-ipa
+          path: ${{ runner.temp }}/Darksiders2-native-camera.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Darksiders2-native-camera-build-logs
+          path: |
+            ${{ runner.temp }}/nxnative-src/dm/ios/Gen/
+            ${{ runner.temp }}/ipa-original/
+            ${{ runner.temp }}/ds2-extracted/
+            ${{ runner.temp }}/camera-conflicts/
+          if-no-files-found: warn
+          compression-level: 1
+)
+          source, count = pattern.subn(f'#define DMSH_CHAIN "{chain}"', source)
+          if count != 1:
+              raise SystemExit(f"Expected one DMSH_CHAIN definition, changed {count}")
+          header.write_text(source)
+          if f'#define DMSH_CHAIN "{chain}"' not in header.read_text():
+              raise SystemExit("Failed to pin runtime shader chain")
+          print(f"Pinned compiled DMSH_CHAIN to original IPA chain b-{chain}")
+          print(f"Original shader-table input digest: {match.group(2)}")
+          PY
+          grep -q '^#define DMSH_CHAIN "e35f77e5041d"        env:
+          GAME: 010071800BA98000
+          W: ${{ runner.temp }}/work
+          DM_GAMES_DIR: ${{ runner.temp }}/games
+          PATCHED: ${{ runner.temp }}/ds2-extracted/patched
+          ROMFS: ${{ runner.temp }}/work/data/romfs
+          MSL_IOS: ${{ runner.temp }}/work/msl
+          GFXAPI: nvn
+          V: e35f77e5041d
+          DM_COPY_ROMFS: 'NO'
+          DM_FRAMEWORK_ONLY: ${{ runner.temp }}/framework-output
+          DM_XCODE_DERIVED_DATA: ${{ runner.temp }}/xcode-derived
+        run: |
+          set -euo pipefail
+          SRC="$RUNNER_TEMP/nxnative-src"
+          python3 - "$SRC/dm/ios/tools/build_ipa.sh" <<'PY'
+          import pathlib, subprocess, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text().replace('PRODUCT_BUNDLE_IDENTIFIER="$DM_BUNDLE_ID.game"', 'PRODUCT_BUNDLE_IDENTIFIER="$DM_BUNDLE_ID.DmGame"')
+          p.write_text(s)
+          subprocess.run(["bash", "-n", str(p)], check=True)
+          PY
+          cd "$SRC"
+          export DM_BUNDLE_ID=org.nxnative.010071800ba98000
+          export DM_TEAM_ID=0000000000
+          export DM_PARTIAL_SHADERS=1
+          export DM_LANG=en-US
+          # Xcode 26.6 ships the iOS 26.5 SDK. Declare the iOS 27 protocol
+          # and descriptor property used by this source; preserve runtime availability guards.
+          python3 - "$SRC/dm/gfx/nvn/nvn_mtl.m" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          marker = "DS2_METALFX_IOS27_SDK_COMPAT"
+          if marker not in s:
+          
+              shim = '''// DS2_METALFX_IOS27_SDK_COMPAT: complete iOS 27 MetalFX declarations for SDK 26.
+              @protocol MTL4FXTemporalScaler <NSObject>
+              @property (nonatomic, readonly) MTLTextureUsage colorTextureUsage;
+              @property (nonatomic, readonly) MTLTextureUsage depthTextureUsage;
+              @property (nonatomic, readonly) MTLTextureUsage motionTextureUsage;
+              @property (nonatomic, readonly) MTLTextureUsage outputTextureUsage;
+              @property (nonatomic, readonly) MTLTextureUsage reactiveTextureUsage;
+              @property (nonatomic, readonly) MTLTextureUsage reactiveMaskTextureUsage;
+              @property (nonatomic) NSUInteger inputContentWidth;
+              @property (nonatomic) NSUInteger inputContentHeight;
+              @property (nonatomic, retain, nullable) id<MTLTexture> colorTexture;
+              @property (nonatomic, retain, nullable) id<MTLTexture> depthTexture;
+              @property (nonatomic, retain, nullable) id<MTLTexture> motionTexture;
+              @property (nonatomic, retain, nullable) id<MTLTexture> outputTexture;
+              @property (nonatomic, retain, nullable) id<MTLTexture> exposureTexture;
+              @property (nonatomic, retain, nullable) id<MTLTexture> reactiveMaskTexture;
+              @property (nonatomic) float preExposure;
+              @property (nonatomic) float jitterOffsetX;
+              @property (nonatomic) float jitterOffsetY;
+              @property (nonatomic) float motionVectorScaleX;
+              @property (nonatomic) float motionVectorScaleY;
+              @property (nonatomic) BOOL reset;
+              @property (nonatomic, getter=isDepthReversed) BOOL depthReversed;
+              @property (nonatomic, readonly) MTLPixelFormat colorTextureFormat;
+              @property (nonatomic, readonly) MTLPixelFormat depthTextureFormat;
+              @property (nonatomic, readonly) MTLPixelFormat motionTextureFormat;
+              @property (nonatomic, readonly) MTLPixelFormat reactiveMaskTextureFormat;
+              @property (nonatomic, readonly) MTLPixelFormat outputTextureFormat;
+              @property (nonatomic, readonly) NSUInteger inputWidth;
+              @property (nonatomic, readonly) NSUInteger inputHeight;
+              @property (nonatomic, readonly) NSUInteger outputWidth;
+              @property (nonatomic, readonly) NSUInteger outputHeight;
+              @property (nonatomic, readonly) float inputContentMinScale;
+              @property (nonatomic, readonly) float inputContentMaxScale;
+              @property (nonatomic, retain, nullable) id<MTLFence> fence;
+              @property (nonatomic) NSUInteger colorContentOffsetX;
+              @property (nonatomic) NSUInteger colorContentOffsetY;
+              @property (nonatomic) NSUInteger depthContentOffsetX;
+              @property (nonatomic) NSUInteger depthContentOffsetY;
+              @property (nonatomic) NSUInteger motionContentOffsetX;
+              @property (nonatomic) NSUInteger motionContentOffsetY;
+              @property (nonatomic) NSUInteger reactiveMaskContentOffsetX;
+              @property (nonatomic) NSUInteger reactiveMaskContentOffsetY;
+              @property (nonatomic) NSUInteger outputOffsetX;
+              @property (nonatomic) NSUInteger outputOffsetY;
+              - (void)encodeToCommandBuffer:(id<MTL4CommandBuffer>)commandBuffer;
+              @end
+              @interface MTLFXTemporalScalerDescriptor (DS2SDK27Compatibility)
+              @property (nonatomic) BOOL outputResolutionMotionVectorsEnabled;
+              @end
+              '''
+              import_line = "#import <MetalFX/MetalFX.h>"
+              if import_line not in s:
+                  raise SystemExit("MetalFX import anchor not found")
+              s = s.replace(import_line, import_line + "\n" + shim, 1)
+              p.write_text(s)
+          result = p.read_text()
+          if result.index(marker) < result.index(import_line) or not all(x in result for x in ("@protocol MTL4FXTemporalScaler <NSObject>", "outputResolutionMotionVectorsEnabled", "reactiveMaskTextureUsage")):
+              raise SystemExit("MetalFX SDK compatibility declarations failed validation")
+          print("Declared iOS 27 MetalFX protocol for SDK 26; runtime availability guards preserved")
+          PY
+          # Xcode 26 SDK does not declare iOS 27 CMMotionManager.deviceMotionBody.
+          # Rewrite every assignment to a runtime setter and import objc_msgSend correctly.
+          python3 - "$SRC/dm/ios/Sources/DmGamepad.m" <<'PY'
+          import pathlib, re, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          pattern = re.compile(r'([A-Za-z_][A-Za-z0-9_]*(?:[.][A-Za-z_][A-Za-z0-9_]*)*)[.]deviceMotionBody[ ]*=[ ]*([^;]+);')
+          s, count = pattern.subn(lambda m: '((void (*)(id, SEL, id))objc_msgSend)(' + m.group(1) + ', @selector(setDeviceMotionBody:), ' + m.group(2) + ');', s)
+          if count < 2:
+              raise SystemExit(f"Expected both deviceMotionBody assignments; converted {count}")
+          objc_import = "#import <objc/message.h>"
+          if objc_import not in s:
+              lines = s.splitlines()
+              core = lines.index("#import <CoreMotion/CoreMotion.h>")
+              lines.insert(core + 1, objc_import)
+              s = chr(10).join(lines) + chr(10)
+          if "deviceMotionBody =" in s or objc_import not in s:
+              raise SystemExit("Core Motion runtime compatibility patch failed validation")
+          p.write_text(s)
+          print(f"Converted {count} iOS 27 Core Motion assignments to runtime setter")
+          PY
+          bash dm/ios/tools/build_ipa.sh
+          FW="$RUNNER_TEMP/framework-output/DmGame010071800BA98000.framework"
+          test -x "$FW/DmGame010071800BA98000"
+
+      - name: Merge rebuilt framework into original shell IPA
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/unpacked"
+          unzip -q "$RUNNER_TEMP/Darksiders2-source.ipa" -d "$RUNNER_TEMP/unpacked"
+          APP="$RUNNER_TEMP/unpacked/Payload/DmShell.app"
+          FW="$APP/Frameworks/DmGame010071800BA98000.framework"
+          NEW="$RUNNER_TEMP/framework-output/DmGame010071800BA98000.framework"
+          test -d "$FW" && test -d "$NEW"
+          rsync -a "$NEW/" "$FW/"
+          cp "$RUNNER_TEMP/ipa-original/profile.tsv" "$FW/profile.tsv"
+          cp "$RUNNER_TEMP/ipa-original/game.manifest.json" "$FW/game.manifest.json"
+          if [ -f "$RUNNER_TEMP/ipa-original/dm/env.txt" ]; then cp "$RUNNER_TEMP/ipa-original/dm/env.txt" "$FW/dm/env.txt"; fi
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier org.nxnative.010071800ba98000.DmGame' "$FW/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleExecutable DmGame010071800BA98000' "$FW/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Set :DMTitleID 010071800BA98000' "$FW/Info.plist" || /usr/libexec/PlistBuddy -c 'Add :DMTitleID string 010071800BA98000' "$FW/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleDisplayName Darksiders II Deathinitive Edition' "$FW/Info.plist"
+          if ! grep -q '^DM_DS2_CAMERA_TOUCH=1$' "$FW/dm/env.txt" 2>/dev/null; then printf '\nDM_DS2_CAMERA_TOUCH=1\n' >> "$FW/dm/env.txt"; fi
+          codesign -d --entitlements :- "$APP" > "$RUNNER_TEMP/app-entitlements.plist" 2>/dev/null || true
+          if [ ! -s "$RUNNER_TEMP/app-entitlements.plist" ]; then printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict/></plist>\n' > "$RUNNER_TEMP/app-entitlements.plist"; fi
+          rm -rf "$FW/_CodeSignature"
+          codesign --force --sign - --timestamp=none "$FW"
+          codesign --force --sign - --entitlements "$RUNNER_TEMP/app-entitlements.plist" --timestamp=none "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          grep -q 'Darksiders II native touch camera' "$FW/dm/main.obs.tsv"
+          grep -q '^DM_DS2_CAMERA_TOUCH=1$' "$FW/dm/env.txt"
+
+      - name: Package and verify installable IPA
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/unpacked"
+          zip -qry "$RUNNER_TEMP/Darksiders2-native-camera.ipa" .
+          unzip -tq "$RUNNER_TEMP/Darksiders2-native-camera.ipa"
+          python3 - "$RUNNER_TEMP/Darksiders2-source.ipa" "$RUNNER_TEMP/Darksiders2-native-camera.ipa" <<'PY'
+          import plistlib, sys, zipfile
+          original, built = map(zipfile.ZipFile, sys.argv[1:])
+          names = set(built.namelist())
+          fw_info = next(n for n in names if n.endswith('DmGame010071800BA98000.framework/Info.plist'))
+          fw = fw_info.rsplit('/',1)[0]
+          info = plistlib.loads(built.read(fw_info))
+          assert info.get('CFBundleIdentifier') == 'org.nxnative.010071800ba98000.DmGame', info.get('CFBundleIdentifier')
+          assert info.get('DMTitleID') == '010071800BA98000'
+          assert fw+'/game.manifest.json' in names and fw+'/profile.tsv' in names
+          assert fw+'/dm/main.obs.tsv' in names and fw+'/dm/env.txt' in names
+          changed = [n for n in names if n not in original.namelist()]
+          print('Verified framework:', fw)
+          print('New IPA entries:', len(changed))
+          print('IPA bytes:', sum(i.file_size for i in built.infolist()))
+          PY
+
+      - name: Upload final Darksiders II IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Darksiders2-native-camera-ipa
+          path: ${{ runner.temp }}/Darksiders2-native-camera.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Darksiders2-native-camera-build-logs
+          path: |
+            ${{ runner.temp }}/nxnative-src/dm/ios/Gen/
+            ${{ runner.temp }}/ipa-original/
+            ${{ runner.temp }}/ds2-extracted/
+            ${{ runner.temp }}/camera-conflicts/
+          if-no-files-found: warn
+          compression-level: 1
+ "$HEADER"
+          grep -q '^# chain b-e35f77e5041d inputs d6c765f1d3ab        env:
+          GAME: 010071800BA98000
+          W: ${{ runner.temp }}/work
+          DM_GAMES_DIR: ${{ runner.temp }}/games
+          PATCHED: ${{ runner.temp }}/ds2-extracted/patched
+          ROMFS: ${{ runner.temp }}/work/data/romfs
+          MSL_IOS: ${{ runner.temp }}/work/msl
+          GFXAPI: nvn
+          V: e35f77e5041d
+          DM_COPY_ROMFS: 'NO'
+          DM_FRAMEWORK_ONLY: ${{ runner.temp }}/framework-output
+          DM_XCODE_DERIVED_DATA: ${{ runner.temp }}/xcode-derived
+        run: |
+          set -euo pipefail
+          SRC="$RUNNER_TEMP/nxnative-src"
+          python3 - "$SRC/dm/ios/tools/build_ipa.sh" <<'PY'
+          import pathlib, subprocess, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text().replace('PRODUCT_BUNDLE_IDENTIFIER="$DM_BUNDLE_ID.game"', 'PRODUCT_BUNDLE_IDENTIFIER="$DM_BUNDLE_ID.DmGame"')
+          p.write_text(s)
+          subprocess.run(["bash", "-n", str(p)], check=True)
+          PY
+          cd "$SRC"
+          export DM_BUNDLE_ID=org.nxnative.010071800ba98000
+          export DM_TEAM_ID=0000000000
+          export DM_PARTIAL_SHADERS=1
+          export DM_LANG=en-US
+          # Xcode 26.6 ships the iOS 26.5 SDK. Declare the iOS 27 protocol
+          # and descriptor property used by this source; preserve runtime availability guards.
+          python3 - "$SRC/dm/gfx/nvn/nvn_mtl.m" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          marker = "DS2_METALFX_IOS27_SDK_COMPAT"
+          if marker not in s:
+          
+              shim = '''// DS2_METALFX_IOS27_SDK_COMPAT: complete iOS 27 MetalFX declarations for SDK 26.
+              @protocol MTL4FXTemporalScaler <NSObject>
+              @property (nonatomic, readonly) MTLTextureUsage colorTextureUsage;
+              @property (nonatomic, readonly) MTLTextureUsage depthTextureUsage;
+              @property (nonatomic, readonly) MTLTextureUsage motionTextureUsage;
+              @property (nonatomic, readonly) MTLTextureUsage outputTextureUsage;
+              @property (nonatomic, readonly) MTLTextureUsage reactiveTextureUsage;
+              @property (nonatomic, readonly) MTLTextureUsage reactiveMaskTextureUsage;
+              @property (nonatomic) NSUInteger inputContentWidth;
+              @property (nonatomic) NSUInteger inputContentHeight;
+              @property (nonatomic, retain, nullable) id<MTLTexture> colorTexture;
+              @property (nonatomic, retain, nullable) id<MTLTexture> depthTexture;
+              @property (nonatomic, retain, nullable) id<MTLTexture> motionTexture;
+              @property (nonatomic, retain, nullable) id<MTLTexture> outputTexture;
+              @property (nonatomic, retain, nullable) id<MTLTexture> exposureTexture;
+              @property (nonatomic, retain, nullable) id<MTLTexture> reactiveMaskTexture;
+              @property (nonatomic) float preExposure;
+              @property (nonatomic) float jitterOffsetX;
+              @property (nonatomic) float jitterOffsetY;
+              @property (nonatomic) float motionVectorScaleX;
+              @property (nonatomic) float motionVectorScaleY;
+              @property (nonatomic) BOOL reset;
+              @property (nonatomic, getter=isDepthReversed) BOOL depthReversed;
+              @property (nonatomic, readonly) MTLPixelFormat colorTextureFormat;
+              @property (nonatomic, readonly) MTLPixelFormat depthTextureFormat;
+              @property (nonatomic, readonly) MTLPixelFormat motionTextureFormat;
+              @property (nonatomic, readonly) MTLPixelFormat reactiveMaskTextureFormat;
+              @property (nonatomic, readonly) MTLPixelFormat outputTextureFormat;
+              @property (nonatomic, readonly) NSUInteger inputWidth;
+              @property (nonatomic, readonly) NSUInteger inputHeight;
+              @property (nonatomic, readonly) NSUInteger outputWidth;
+              @property (nonatomic, readonly) NSUInteger outputHeight;
+              @property (nonatomic, readonly) float inputContentMinScale;
+              @property (nonatomic, readonly) float inputContentMaxScale;
+              @property (nonatomic, retain, nullable) id<MTLFence> fence;
+              @property (nonatomic) NSUInteger colorContentOffsetX;
+              @property (nonatomic) NSUInteger colorContentOffsetY;
+              @property (nonatomic) NSUInteger depthContentOffsetX;
+              @property (nonatomic) NSUInteger depthContentOffsetY;
+              @property (nonatomic) NSUInteger motionContentOffsetX;
+              @property (nonatomic) NSUInteger motionContentOffsetY;
+              @property (nonatomic) NSUInteger reactiveMaskContentOffsetX;
+              @property (nonatomic) NSUInteger reactiveMaskContentOffsetY;
+              @property (nonatomic) NSUInteger outputOffsetX;
+              @property (nonatomic) NSUInteger outputOffsetY;
+              - (void)encodeToCommandBuffer:(id<MTL4CommandBuffer>)commandBuffer;
+              @end
+              @interface MTLFXTemporalScalerDescriptor (DS2SDK27Compatibility)
+              @property (nonatomic) BOOL outputResolutionMotionVectorsEnabled;
+              @end
+              '''
+              import_line = "#import <MetalFX/MetalFX.h>"
+              if import_line not in s:
+                  raise SystemExit("MetalFX import anchor not found")
+              s = s.replace(import_line, import_line + "\n" + shim, 1)
+              p.write_text(s)
+          result = p.read_text()
+          if result.index(marker) < result.index(import_line) or not all(x in result for x in ("@protocol MTL4FXTemporalScaler <NSObject>", "outputResolutionMotionVectorsEnabled", "reactiveMaskTextureUsage")):
+              raise SystemExit("MetalFX SDK compatibility declarations failed validation")
+          print("Declared iOS 27 MetalFX protocol for SDK 26; runtime availability guards preserved")
+          PY
+          # Xcode 26 SDK does not declare iOS 27 CMMotionManager.deviceMotionBody.
+          # Rewrite every assignment to a runtime setter and import objc_msgSend correctly.
+          python3 - "$SRC/dm/ios/Sources/DmGamepad.m" <<'PY'
+          import pathlib, re, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          pattern = re.compile(r'([A-Za-z_][A-Za-z0-9_]*(?:[.][A-Za-z_][A-Za-z0-9_]*)*)[.]deviceMotionBody[ ]*=[ ]*([^;]+);')
+          s, count = pattern.subn(lambda m: '((void (*)(id, SEL, id))objc_msgSend)(' + m.group(1) + ', @selector(setDeviceMotionBody:), ' + m.group(2) + ');', s)
+          if count < 2:
+              raise SystemExit(f"Expected both deviceMotionBody assignments; converted {count}")
+          objc_import = "#import <objc/message.h>"
+          if objc_import not in s:
+              lines = s.splitlines()
+              core = lines.index("#import <CoreMotion/CoreMotion.h>")
+              lines.insert(core + 1, objc_import)
+              s = chr(10).join(lines) + chr(10)
+          if "deviceMotionBody =" in s or objc_import not in s:
+              raise SystemExit("Core Motion runtime compatibility patch failed validation")
+          p.write_text(s)
+          print(f"Converted {count} iOS 27 Core Motion assignments to runtime setter")
+          PY
+          bash dm/ios/tools/build_ipa.sh
+          FW="$RUNNER_TEMP/framework-output/DmGame010071800BA98000.framework"
+          test -x "$FW/DmGame010071800BA98000"
+
+      - name: Merge rebuilt framework into original shell IPA
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/unpacked"
+          unzip -q "$RUNNER_TEMP/Darksiders2-source.ipa" -d "$RUNNER_TEMP/unpacked"
+          APP="$RUNNER_TEMP/unpacked/Payload/DmShell.app"
+          FW="$APP/Frameworks/DmGame010071800BA98000.framework"
+          NEW="$RUNNER_TEMP/framework-output/DmGame010071800BA98000.framework"
+          test -d "$FW" && test -d "$NEW"
+          rsync -a "$NEW/" "$FW/"
+          cp "$RUNNER_TEMP/ipa-original/profile.tsv" "$FW/profile.tsv"
+          cp "$RUNNER_TEMP/ipa-original/game.manifest.json" "$FW/game.manifest.json"
+          if [ -f "$RUNNER_TEMP/ipa-original/dm/env.txt" ]; then cp "$RUNNER_TEMP/ipa-original/dm/env.txt" "$FW/dm/env.txt"; fi
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier org.nxnative.010071800ba98000.DmGame' "$FW/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleExecutable DmGame010071800BA98000' "$FW/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Set :DMTitleID 010071800BA98000' "$FW/Info.plist" || /usr/libexec/PlistBuddy -c 'Add :DMTitleID string 010071800BA98000' "$FW/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleDisplayName Darksiders II Deathinitive Edition' "$FW/Info.plist"
+          if ! grep -q '^DM_DS2_CAMERA_TOUCH=1$' "$FW/dm/env.txt" 2>/dev/null; then printf '\nDM_DS2_CAMERA_TOUCH=1\n' >> "$FW/dm/env.txt"; fi
+          codesign -d --entitlements :- "$APP" > "$RUNNER_TEMP/app-entitlements.plist" 2>/dev/null || true
+          if [ ! -s "$RUNNER_TEMP/app-entitlements.plist" ]; then printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict/></plist>\n' > "$RUNNER_TEMP/app-entitlements.plist"; fi
+          rm -rf "$FW/_CodeSignature"
+          codesign --force --sign - --timestamp=none "$FW"
+          codesign --force --sign - --entitlements "$RUNNER_TEMP/app-entitlements.plist" --timestamp=none "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          grep -q 'Darksiders II native touch camera' "$FW/dm/main.obs.tsv"
+          grep -q '^DM_DS2_CAMERA_TOUCH=1$' "$FW/dm/env.txt"
+
+      - name: Package and verify installable IPA
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/unpacked"
+          zip -qry "$RUNNER_TEMP/Darksiders2-native-camera.ipa" .
+          unzip -tq "$RUNNER_TEMP/Darksiders2-native-camera.ipa"
+          python3 - "$RUNNER_TEMP/Darksiders2-source.ipa" "$RUNNER_TEMP/Darksiders2-native-camera.ipa" <<'PY'
+          import plistlib, sys, zipfile
+          original, built = map(zipfile.ZipFile, sys.argv[1:])
+          names = set(built.namelist())
+          fw_info = next(n for n in names if n.endswith('DmGame010071800BA98000.framework/Info.plist'))
+          fw = fw_info.rsplit('/',1)[0]
+          info = plistlib.loads(built.read(fw_info))
+          assert info.get('CFBundleIdentifier') == 'org.nxnative.010071800ba98000.DmGame', info.get('CFBundleIdentifier')
+          assert info.get('DMTitleID') == '010071800BA98000'
+          assert fw+'/game.manifest.json' in names and fw+'/profile.tsv' in names
+          assert fw+'/dm/main.obs.tsv' in names and fw+'/dm/env.txt' in names
+          changed = [n for n in names if n not in original.namelist()]
+          print('Verified framework:', fw)
+          print('New IPA entries:', len(changed))
+          print('IPA bytes:', sum(i.file_size for i in built.infolist()))
+          PY
+
+      - name: Upload final Darksiders II IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Darksiders2-native-camera-ipa
+          path: ${{ runner.temp }}/Darksiders2-native-camera.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Darksiders2-native-camera-build-logs
+          path: |
+            ${{ runner.temp }}/nxnative-src/dm/ios/Gen/
+            ${{ runner.temp }}/ipa-original/
+            ${{ runner.temp }}/ds2-extracted/
+            ${{ runner.temp }}/camera-conflicts/
+          if-no-files-found: warn
+          compression-level: 1
+ "$RUNNER_TEMP/ipa-original/dm/c1_full.tsv"
+
       - name: Build DmGame framework with native camera support
         env:
           GAME: 010071800BA98000
