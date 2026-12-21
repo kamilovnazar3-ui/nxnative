@@ -242,7 +242,7 @@ jobs:
           set -euo pipefail
           SRC="$RUNNER_TEMP/nxnative-src"
           python3 - "$SRC/dm/ios/tools/build_ipa.sh" <<'PY'
-          import pathlib, sys
+          import pathlib, subprocess, sys
           p = pathlib.Path(sys.argv[1])
           s = p.read_text()
           s = s.replace('PRODUCT_BUNDLE_IDENTIFIER="$DM_BUNDLE_ID.game"', 'PRODUCT_BUNDLE_IDENTIFIER="$DM_BUNDLE_ID.DmGame"')
@@ -262,6 +262,7 @@ jobs:
           s = s[:start] + trusted + s[end:]
           if 'DM_TRUST_PREBUILT_MSL' not in s: raise SystemExit('failed to patch trusted original shader-chain mode')
           p.write_text(s)
+          subprocess.run(["bash", "-n", str(p)], check=True)
           PY
           cd "$SRC"
           export DM_BUNDLE_ID=org.nxnative.010071800ba98000
