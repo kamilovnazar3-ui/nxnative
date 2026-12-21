@@ -12,12 +12,12 @@ permissions:
 
 concurrency:
   group: ds2-camera-ipa-build
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
     name: Build unsigned iOS IPA with native camera touch
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
