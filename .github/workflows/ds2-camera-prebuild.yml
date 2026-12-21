@@ -86,6 +86,11 @@ jobs:
               for p in (app+'/Info.plist', fw_info):
                   obj = plistlib.loads(z.read(p))
                   lines += ['--- '+p+' ---', json.dumps(obj, default=str, sort_keys=True)]
+              for p in (fw+'/profile.tsv', fw+'/game.manifest.json'):
+                  if p in names:
+                      dest = pathlib.Path(out)/pathlib.Path(p).name
+                      dest.write_bytes(z.read(p))
+                      lines.append('EXTRACTED '+str(dest))
               for p in (app+'/DmShell', fw+'/'+plistlib.loads(z.read(fw_info)).get('CFBundleExecutable','')):
                   if p in names:
                       dest = pathlib.Path(out)/pathlib.Path(p).name
