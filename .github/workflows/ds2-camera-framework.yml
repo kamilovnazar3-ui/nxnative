@@ -264,56 +264,56 @@ jobs:
           if marker not in s:
           
               shim = '''// DS2_METALFX_IOS27_SDK_COMPAT: complete iOS 27 MetalFX declarations for SDK 26.
-@protocol MTL4FXTemporalScaler <NSObject>
-@property (nonatomic, readonly) MTLTextureUsage colorTextureUsage;
-@property (nonatomic, readonly) MTLTextureUsage depthTextureUsage;
-@property (nonatomic, readonly) MTLTextureUsage motionTextureUsage;
-@property (nonatomic, readonly) MTLTextureUsage outputTextureUsage;
-@property (nonatomic, readonly) MTLTextureUsage reactiveTextureUsage;
-@property (nonatomic, readonly) MTLTextureUsage reactiveMaskTextureUsage;
-@property (nonatomic) NSUInteger inputContentWidth;
-@property (nonatomic) NSUInteger inputContentHeight;
-@property (nonatomic, retain, nullable) id<MTLTexture> colorTexture;
-@property (nonatomic, retain, nullable) id<MTLTexture> depthTexture;
-@property (nonatomic, retain, nullable) id<MTLTexture> motionTexture;
-@property (nonatomic, retain, nullable) id<MTLTexture> outputTexture;
-@property (nonatomic, retain, nullable) id<MTLTexture> exposureTexture;
-@property (nonatomic, retain, nullable) id<MTLTexture> reactiveMaskTexture;
-@property (nonatomic) float preExposure;
-@property (nonatomic) float jitterOffsetX;
-@property (nonatomic) float jitterOffsetY;
-@property (nonatomic) float motionVectorScaleX;
-@property (nonatomic) float motionVectorScaleY;
-@property (nonatomic) BOOL reset;
-@property (nonatomic, getter=isDepthReversed) BOOL depthReversed;
-@property (nonatomic, readonly) MTLPixelFormat colorTextureFormat;
-@property (nonatomic, readonly) MTLPixelFormat depthTextureFormat;
-@property (nonatomic, readonly) MTLPixelFormat motionTextureFormat;
-@property (nonatomic, readonly) MTLPixelFormat reactiveMaskTextureFormat;
-@property (nonatomic, readonly) MTLPixelFormat outputTextureFormat;
-@property (nonatomic, readonly) NSUInteger inputWidth;
-@property (nonatomic, readonly) NSUInteger inputHeight;
-@property (nonatomic, readonly) NSUInteger outputWidth;
-@property (nonatomic, readonly) NSUInteger outputHeight;
-@property (nonatomic, readonly) float inputContentMinScale;
-@property (nonatomic, readonly) float inputContentMaxScale;
-@property (nonatomic, retain, nullable) id<MTLFence> fence;
-@property (nonatomic) NSUInteger colorContentOffsetX;
-@property (nonatomic) NSUInteger colorContentOffsetY;
-@property (nonatomic) NSUInteger depthContentOffsetX;
-@property (nonatomic) NSUInteger depthContentOffsetY;
-@property (nonatomic) NSUInteger motionContentOffsetX;
-@property (nonatomic) NSUInteger motionContentOffsetY;
-@property (nonatomic) NSUInteger reactiveMaskContentOffsetX;
-@property (nonatomic) NSUInteger reactiveMaskContentOffsetY;
-@property (nonatomic) NSUInteger outputOffsetX;
-@property (nonatomic) NSUInteger outputOffsetY;
-- (void)encodeToCommandBuffer:(id<MTL4CommandBuffer>)commandBuffer;
-@end
-@interface MTLFXTemporalScalerDescriptor (DS2SDK27Compatibility)
-@property (nonatomic) BOOL outputResolutionMotionVectorsEnabled;
-@end
-'''
+              @protocol MTL4FXTemporalScaler <NSObject>
+              @property (nonatomic, readonly) MTLTextureUsage colorTextureUsage;
+              @property (nonatomic, readonly) MTLTextureUsage depthTextureUsage;
+              @property (nonatomic, readonly) MTLTextureUsage motionTextureUsage;
+              @property (nonatomic, readonly) MTLTextureUsage outputTextureUsage;
+              @property (nonatomic, readonly) MTLTextureUsage reactiveTextureUsage;
+              @property (nonatomic, readonly) MTLTextureUsage reactiveMaskTextureUsage;
+              @property (nonatomic) NSUInteger inputContentWidth;
+              @property (nonatomic) NSUInteger inputContentHeight;
+              @property (nonatomic, retain, nullable) id<MTLTexture> colorTexture;
+              @property (nonatomic, retain, nullable) id<MTLTexture> depthTexture;
+              @property (nonatomic, retain, nullable) id<MTLTexture> motionTexture;
+              @property (nonatomic, retain, nullable) id<MTLTexture> outputTexture;
+              @property (nonatomic, retain, nullable) id<MTLTexture> exposureTexture;
+              @property (nonatomic, retain, nullable) id<MTLTexture> reactiveMaskTexture;
+              @property (nonatomic) float preExposure;
+              @property (nonatomic) float jitterOffsetX;
+              @property (nonatomic) float jitterOffsetY;
+              @property (nonatomic) float motionVectorScaleX;
+              @property (nonatomic) float motionVectorScaleY;
+              @property (nonatomic) BOOL reset;
+              @property (nonatomic, getter=isDepthReversed) BOOL depthReversed;
+              @property (nonatomic, readonly) MTLPixelFormat colorTextureFormat;
+              @property (nonatomic, readonly) MTLPixelFormat depthTextureFormat;
+              @property (nonatomic, readonly) MTLPixelFormat motionTextureFormat;
+              @property (nonatomic, readonly) MTLPixelFormat reactiveMaskTextureFormat;
+              @property (nonatomic, readonly) MTLPixelFormat outputTextureFormat;
+              @property (nonatomic, readonly) NSUInteger inputWidth;
+              @property (nonatomic, readonly) NSUInteger inputHeight;
+              @property (nonatomic, readonly) NSUInteger outputWidth;
+              @property (nonatomic, readonly) NSUInteger outputHeight;
+              @property (nonatomic, readonly) float inputContentMinScale;
+              @property (nonatomic, readonly) float inputContentMaxScale;
+              @property (nonatomic, retain, nullable) id<MTLFence> fence;
+              @property (nonatomic) NSUInteger colorContentOffsetX;
+              @property (nonatomic) NSUInteger colorContentOffsetY;
+              @property (nonatomic) NSUInteger depthContentOffsetX;
+              @property (nonatomic) NSUInteger depthContentOffsetY;
+              @property (nonatomic) NSUInteger motionContentOffsetX;
+              @property (nonatomic) NSUInteger motionContentOffsetY;
+              @property (nonatomic) NSUInteger reactiveMaskContentOffsetX;
+              @property (nonatomic) NSUInteger reactiveMaskContentOffsetY;
+              @property (nonatomic) NSUInteger outputOffsetX;
+              @property (nonatomic) NSUInteger outputOffsetY;
+              - (void)encodeToCommandBuffer:(id<MTL4CommandBuffer>)commandBuffer;
+              @end
+              @interface MTLFXTemporalScalerDescriptor (DS2SDK27Compatibility)
+              @property (nonatomic) BOOL outputResolutionMotionVectorsEnabled;
+              @end
+              '''
               import_line = "#import <MetalFX/MetalFX.h>"
               if import_line not in s:
                   raise SystemExit("MetalFX import anchor not found")
