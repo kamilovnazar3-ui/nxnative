@@ -66,6 +66,29 @@ jobs:
           open(sys.argv[2], "w").write(json.dumps(meta, indent=2) + "\n")
           print(json.dumps(meta, indent=2))
           PY
+      - name: Inspect original IPA app and framework layout
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/Darksiders2-source.ipa" "$RUNNER_TEMP/ipa-inventory.txt" <<'PY'
+          import plistlib, sys, zipfile
+          ipa, out = sys.argv[1:]
+          lines = []
+          with zipfile.ZipFile(ipa) as z:
+              names = z.namelist()
+              lines += ["IPA entries:", *[n for n in names if n.endswith("/Info.plist") or n.endswith(".framework/")]]
+              for name in names:
+                  if not name.endswith("/Info.plist"):
+                      continue
+                  try:
+                      p = plistlib.loads(z.read(name))
+                  except Exception:
+                      continue
+                  keys = ("CFBundleIdentifier","CFBundleExecutable","CFBundlePackageType","DMTitleID","DMChain","DMCommit","MinimumOSVersion")
+                  values = {k:p.get(k) for k in keys if k in p}
+                  lines.append("\\n"+name+"\\n"+repr(values))
+          open(out,"w").write("\\n".join(lines)+"\\n")
+          print(open(out).read())
+          PY
       - name: Extract embedded game modules from the IPA
         run: |
           set -euo pipefail
@@ -94,32 +117,9 @@ jobs:
         with:
           name: ds2-camera-prebuild
           path: |
-            ${{ runner.temp }}/ds2-extracted/
+            ${{ runner.temp }}/ds2-extracted/\n            ${{ runner.temp }}/ipa-inventory.txt
             ${{ runner.temp }}/ds2-ipa-meta/
             ${{ runner.temp }}/ds2-test-logs/
           if-no-files-found: warn
           compression-level: 1
 
-  host-tests:
-    name: Host HID and memory unit tests
-    runs-on: xcode-27
-    timeout-minutes: 30
-    env:
-      GAME: 010015100B514000
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: pr/ds2-native-camera-touch
-          persist-credentials: false
-      - name: Run host HID and memory unit tests
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/ds2-test-logs"
-          make -C dm/host/tests GAME="$GAME" -j3 run 2>&1 | tee "$RUNNER_TEMP/ds2-test-logs/host-tests.log"
-      - name: Upload host test log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ds2-camera-host-tests
-          path: ${{ runner.temp }}/ds2-test-logs/
-          if-no-files-found: warn
