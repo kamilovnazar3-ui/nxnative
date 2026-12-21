@@ -71,6 +71,7 @@ jobs:
           print(open(report).read())
           PY
 
+      # Re-run against the latest camera branch profile reconstruction helper.
       - name: Extract embedded game modules
         run: |
           set -euo pipefail
