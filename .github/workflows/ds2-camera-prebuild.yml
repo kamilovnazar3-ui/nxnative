@@ -47,6 +47,25 @@ jobs:
           file "$RUNNER_TEMP/Darksiders2-source.ipa"
           unzip -tq "$RUNNER_TEMP/Darksiders2-source.ipa"
 
+      - name: Inspect original app identity and shader resources
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ds2-ipa-meta"
+          python3 - "$RUNNER_TEMP/Darksiders2-source.ipa" "$RUNNER_TEMP/ds2-ipa-meta/ipa-metadata.json" <<'PY'
+          import json, plistlib, sys, zipfile
+          z = zipfile.ZipFile(sys.argv[1])
+          names = z.namelist()
+          apps = [n for n in names if n.startswith("Payload/") and n.endswith(".app/Info.plist") and "/Frameworks/" not in n]
+          frameworks = [n for n in names if n.endswith(".framework/Info.plist")]
+          if len(apps) != 1: raise SystemExit(f"expected one app Info.plist, found {apps}")
+          app = plistlib.loads(z.read(apps[0]))
+          fw = {p: plistlib.loads(z.read(p)) for p in frameworks}
+          msl = [{"path": p, "size": z.getinfo(p).file_size} for p in names if "/msl/" in p and not p.endswith("/")]
+          romfs_id = next((p for p in names if p.endswith("/romfs.id")), None)
+          meta = {"app_path": apps[0].rsplit("/", 1)[0], "app": {k: app.get(k) for k in ("CFBundleIdentifier", "CFBundleExecutable", "CFBundleDisplayName", "CFBundleShortVersionString", "MinimumOSVersion", "DMTitleID", "DMChain", "UIFileSharingEnabled")}, "frameworks": {p: {k: v.get(k) for k in ("CFBundleIdentifier", "CFBundleExecutable", "CFBundleVersion")} for p, v in fw.items()}, "msl": msl, "romfs_id_path": romfs_id, "romfs_id": z.read(romfs_id).decode("utf-8", "replace") if romfs_id else None}
+          open(sys.argv[2], "w").write(json.dumps(meta, indent=2) + "\\n")
+          print(json.dumps(meta, indent=2))
+          PY
       - name: Extract embedded game modules from the IPA
         run: |
           set -euo pipefail
@@ -76,6 +95,7 @@ jobs:
           name: ds2-camera-prebuild
           path: |
             ${{ runner.temp }}/ds2-extracted/
+            ${{ runner.temp }}/ds2-ipa-meta/
             ${{ runner.temp }}/ds2-test-logs/
           if-no-files-found: warn
           compression-level: 1
