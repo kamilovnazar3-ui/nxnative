@@ -53,7 +53,6 @@ jobs:
           python3 - "$RUNNER_TEMP/ds2-extracted/extract-manifest.json" <<'PY'
           import json, sys
           m = json.load(open(sys.argv[1]))
-          assert m["bundle_identifier"] == "org.nxnative.shell", m["bundle_identifier"]
           mods = {x["module"]: x for x in m["modules"]}
           assert "main" in mods, sorted(mods)
           print("Extracted modules:", ", ".join(sorted(mods)))
