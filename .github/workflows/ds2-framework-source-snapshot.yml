@@ -17,6 +17,8 @@ jobs:
     env:
       UPSTREAM_REF: 4a226034aec17df6577aa6a1b7dd2e41eddb97aa
     steps:
+      - uses: actions/checkout@v4
+
       - name: Validate framework workflow YAML
         run: |
           ruby -e 'require "yaml"; YAML.parse_file(".github/workflows/ds2-camera-framework.yml"); puts "FRAMEWORK_WORKFLOW_YAML_OK"'
