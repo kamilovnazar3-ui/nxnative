@@ -69,13 +69,10 @@ jobs:
           git clone --filter=blob:none --depth 1 --sparse https://github.com/LNPANDY/NX2Apple.git "$NX2"
           git -C "$NX2" sparse-checkout set patches
           {
-            printf '%s\n' '/dm/host/**' '/dm/ios/**' '/dm/tools/**' '/dm/gfx/**' '/dm/mac/**' '/dm/third_party/**' '/dm/sanitizers/**' '/dm/games/game.py' '/dm/games/settings.py' '/dm/games/010071800BA98000/**' '/dm/games/010015100B514000/**' '/sanitizers/**' '/third_party/**' '/Makefile' '/.gitmodules' '/README.md'
+            printf '%s\n' '/dm/host/**' '/dm/ios/**' '/dm/tools/**' '/dm/gfx/**' '/dm/games/game.py' '/dm/games/settings.py' '/dm/games/010071800BA98000/**' '/third_party/**' '/Makefile' '/.gitmodules' '/README.md'
             for patch in "$NX2"/patches/*.patch; do
-              while IFS= read -r line; do
-                path=${line#diff --git a/}
-                path=${path%% b/*}
-                printf "/%s\n" "$path"
-              done < <(grep -h '^diff --git a/' "$patch")
+              grep -h '^diff --git a/' "$patch" | sed -E 's#^diff --git a/([^ ]+).*#\/\1#'
+            done
           } | sort -u > "$RUNNER_TEMP/sparse-patterns"
           git -C "$SRC" sparse-checkout set --no-cone --stdin < "$RUNNER_TEMP/sparse-patterns"
           git -C "$SRC" fetch --filter=blob:none origin "$UPSTREAM_REF"
