@@ -79,7 +79,7 @@ jobs:
           s = p.read_text()
           if "DM_FRAMEWORK_ONLY" not in s: raise SystemExit("NX2Apple framework-only build mode missing")
           start = s.index("  # One chain version serves every game")
-          end = s.index('\\nif [ "$GFXAPI" = nvn ]', start)
+          end = s.index('\nif [ "$GFXAPI" = nvn ]', start)
           trusted = '''  if [ "${DM_TRUST_PREBUILT_MSL:-0}" = 1 ]; then
             [ "$GAME" = "010071800BA98000" ] && [ "$V" = "e35f77e5041d" ] && [ -f "$GD/c1_full.tsv" ] || die "DM_TRUST_PREBUILT_MSL is restricted to the verified Darksiders II profile and original shader chain"
             t "trusting original Darksiders shader metadata and external Documents/msl/b-$V"
@@ -89,7 +89,7 @@ jobs:
             printf '%s\\n' "$STAMP" | grep -qxF "$(printf 'game\\t%s' "$GAME")" && printf '%s\\n' "$STAMP" | grep -qxF "$(printf 'inputs\\t%s' "$IN")" || die "the iOS shader libraries $MSL_IOS/b-$V do not match this profile's current shader inputs"
             head -1 "$GD/c1_full.tsv" 2> /dev/null | grep -Eq "^# chain b-$V inputs $IN( |$)" || die "$GD/c1_full.tsv does not match the shader chain and input digest"
           fi
-        fi
+          fi
 '''
           s = s[:start] + trusted + s[end:]
           p.write_text(s)
