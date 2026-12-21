@@ -71,7 +71,7 @@ jobs:
           print(open(report).read())
           PY
 
-      # Re-run after excluding default zero shader-key skip from reconstructed profile.
+      # Re-run after restoring the original shader_versions profile input.
       - name: Extract embedded game modules
         run: |
           set -euo pipefail
