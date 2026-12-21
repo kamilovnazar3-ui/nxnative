@@ -240,9 +240,11 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Set :DMTitleID 010071800BA98000' "$FW/Info.plist" || /usr/libexec/PlistBuddy -c 'Add :DMTitleID string 010071800BA98000' "$FW/Info.plist"
           /usr/libexec/PlistBuddy -c 'Set :CFBundleDisplayName Darksiders II Deathinitive Edition' "$FW/Info.plist"
           if ! grep -q '^DM_DS2_CAMERA_TOUCH=1$' "$FW/dm/env.txt" 2>/dev/null; then printf '\nDM_DS2_CAMERA_TOUCH=1\n' >> "$FW/dm/env.txt"; fi
+          codesign -d --entitlements :- "$APP" > "$RUNNER_TEMP/app-entitlements.plist" 2>/dev/null || true
+          if [ ! -s "$RUNNER_TEMP/app-entitlements.plist" ]; then printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict/></plist>\n' > "$RUNNER_TEMP/app-entitlements.plist"; fi
           rm -rf "$FW/_CodeSignature"
           codesign --force --sign - --timestamp=none "$FW"
-          codesign --force --sign - --timestamp=none "$APP"
+          codesign --force --sign - --entitlements "$RUNNER_TEMP/app-entitlements.plist" --timestamp=none "$APP"
           codesign --verify --deep --strict --verbose=2 "$APP"
           grep -q 'Darksiders II native touch camera' "$FW/dm/main.obs.tsv"
           grep -q '^DM_DS2_CAMERA_TOUCH=1$' "$FW/dm/env.txt"
