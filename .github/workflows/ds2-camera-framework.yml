@@ -6,6 +6,10 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/ds2-camera-framework.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/ds2-camera-framework.yml'
 
 permissions:
   contents: read
@@ -223,7 +227,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/work/data/v0" "$RUNNER_TEMP/work/data/romfs/media" "$RUNNER_TEMP/work/msl/b-e35f77e5041d"
           cp "$RUNNER_TEMP/ipa-original/control.nacp" "$RUNNER_TEMP/work/data/v0/control.nacp"
           : > "$RUNNER_TEMP/work/data/romfs/media/media.upak"
-          printf 'game\t%s\ninputs\td6c765f1d3ab\n' "$GAME" > "$RUNNER_TEMP/work/msl/b-e35f77e5041d/inputs.tsv"
+          INPUTS=$(sed -nE '1s/^# chain b-e35f77e5041d inputs ([0-9a-f]{12})$/\1/p' "$RUNNER_TEMP/ipa-original/dm/c1_full.tsv")
+          [ -n "$INPUTS" ] || { echo "Original c1_full.tsv does not name the expected e35 shader inputs"; exit 1; }
+          printf 'game\t%s\ninputs\t%s\n' "$GAME" "$INPUTS" > "$RUNNER_TEMP/work/msl/b-e35f77e5041d/inputs.tsv"
           : > "$RUNNER_TEMP/work/msl/b-e35f77e5041d/main_b.metallib"
 
       # Preserve the shader ABI embedded in the original Darksiders II ROMFS.
@@ -376,6 +382,17 @@ jobs:
           bash dm/ios/tools/build_ipa.sh
           FW="$RUNNER_TEMP/framework-output/DmGame010071800BA98000.framework"
           test -x "$FW/DmGame010071800BA98000"
+          python3 - "$FW/DmGame010071800BA98000" "$FW/game.manifest.json" <<'PY'
+          import json, pathlib, sys
+          binary = pathlib.Path(sys.argv[1]).read_bytes()
+          manifest = json.loads(pathlib.Path(sys.argv[2]).read_text())
+          chain = manifest.get("chain", "").removeprefix("b-")
+          if chain != "e35f77e5041d":
+              raise SystemExit(f"Framework manifest has unexpected shader chain: {chain}")
+          if chain.encode("ascii") not in binary:
+              raise SystemExit(f"Compiled framework does not contain DMSH_CHAIN={chain}; refusing to package a black-screen build")
+          print(f"Verified compiled framework DMSH_CHAIN={chain} matches its shader manifest")
+          PY
 
       - name: Merge rebuilt framework into original shell IPA
         run: |
