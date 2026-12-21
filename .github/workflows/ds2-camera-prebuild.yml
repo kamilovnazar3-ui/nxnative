@@ -62,8 +62,11 @@ jobs:
       - name: Verify exact camera patch target
         run: |
           set -euo pipefail
-          grep -q $'^# BUILD_ID\\t173e2edea9e5d9408b125f2cb3436422$' \
-            "$RUNNER_TEMP/ds2-extracted/patched/main.fixups.tsv"
+          python3 - "$RUNNER_TEMP/ds2-extracted/patched/main.fixups.tsv" <<'PY'
+          import sys
+          rows = [line.rstrip("\n").split("\t") for line in open(sys.argv[1])]
+          assert ["# BUILD_ID", "173e2edea9e5d9408b125f2cb3436422"] in rows, "unexpected main build ID"
+          PY
           grep -q 'Darksiders II native touch camera' dm/games/010071800BA98000/patches.py
           echo "Exact Darksiders II build target confirmed."
 
