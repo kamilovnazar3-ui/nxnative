@@ -18,12 +18,24 @@ jobs:
       UPSTREAM_REF: 4a226034aec17df6577aa6a1b7dd2e41eddb97aa
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .github/workflows/ds2-camera-framework.yml
+          sparse-checkout-cone-mode: false
       - name: Checkout camera integration patch
         uses: actions/checkout@v4
         with:
           ref: pr/ds2-native-camera-touch
           path: camera-src
           persist-credentials: false
+          sparse-checkout: |
+            dm/ios/tools/ds2-camera-merge-00.chunk
+            dm/ios/tools/ds2-camera-merge-01.chunk
+            dm/ios/tools/ds2-camera-merge-02.chunk
+            dm/ios/tools/ds2-camera-merge-03.chunk
+            dm/ios/tools/ds2-camera-merge-04.chunk
+            dm/ios/tools/ds2-camera-merge-05.chunk
+          sparse-checkout-cone-mode: false
 
       - name: Validate framework workflow YAML
         run: |
