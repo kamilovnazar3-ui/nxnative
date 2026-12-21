@@ -34,7 +34,9 @@ jobs:
         run: |
           set -euo pipefail
           command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
-          python3 -m pip install --user fonttools
+          python3 -m venv "$RUNNER_TEMP/build-venv"
+          "$RUNNER_TEMP/build-venv/bin/python" -m pip install --upgrade pip fonttools
+          echo "$RUNNER_TEMP/build-venv/bin" >> "$GITHUB_PATH"
 
       - name: Reconstruct the exact NX2Apple framework source
         run: |
