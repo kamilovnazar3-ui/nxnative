@@ -62,7 +62,7 @@ jobs:
       - name: Verify IPA identity and camera-patch build
         run: |
           python3 - "$RUNNER_TEMP/Darksiders2-source.ipa" <<'PY'
-          import json, sys, zipfile
+          import json, plistlib, re, sys, zipfile
           ipa = sys.argv[1]
           expected_title = "010071800BA98000"
           expected_build = "173e2edea9e5d9408b125f2cb3436422"
@@ -85,5 +85,19 @@ jobs:
               print(f"Title ID: {manifest.get('title_id')}")
               print(f"Main build: {expected_build}")
               print(f"Shader chain: {manifest.get('chain')}")
+              print("Manifest JSON:", json.dumps(manifest, sort_keys=True))
+              fw_infos = [n for n in names if n.endswith(".framework/Info.plist")]
+              if len(fw_infos) == 1:
+                  fw_info_path = fw_infos[0]
+                  fw_root = fw_info_path.rsplit("/", 1)[0]
+                  fw_info = plistlib.loads(z.read(fw_info_path))
+                  fw_exe = fw_info.get("CFBundleExecutable", "")
+                  if fw_exe and f"{fw_root}/{fw_exe}" in names:
+                      binary = z.read(f"{fw_root}/{fw_exe}")
+                      chain = str(manifest.get("chain", "")).encode()
+                      print(f"Original framework executable: {fw_exe}; bytes: {len(binary)}; embedded manifest chain occurrences: {binary.count(chain) if chain else 0}")
+                      markers = re.findall(rb"commit [0-9a-f]{12}, shader chain [0-9a-f]{12}", binary)
+                      for marker in markers[:5]:
+                          print("Original framework build marker:", marker.decode("ascii", "replace"))
               print("IPA integrity and camera-patch target: OK")
           PY
