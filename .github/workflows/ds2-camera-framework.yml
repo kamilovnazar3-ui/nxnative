@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ds2-camera-framework-v3
-  cancel-in-progress: true
+  group: ds2-camera-framework-v4
+  cancel-in-progress: false
 
 jobs:
   build-framework-ipa:
