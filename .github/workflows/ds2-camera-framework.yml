@@ -254,6 +254,45 @@ jobs:
           export DM_TEAM_ID=0000000000
           export DM_PARTIAL_SHADERS=1
           export DM_LANG=en-US
+          # Xcode 26.6 ships the iOS 26.5 SDK. Declare iOS 27 MetalFX selectors
+          # while preserving the original call sites and their @available guards.
+          python3 - "$SRC/dm/gfx/nvn/nvn_mtl.m" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          marker = "DS2_METALFX_IOS27_SDK_COMPAT"
+          if marker not in s:
+              shim = '''
+          // DS2_METALFX_IOS27_SDK_COMPAT: compile iOS 27 MetalFX call sites with SDK 26.
+          #define MTL4FXTemporalScaler MTL4FXTemporalScaler_SDK26
+          #import <MetalFX/MetalFX.h>
+          #undef MTL4FXTemporalScaler
+
+          @protocol MTL4FXTemporalScaler <MTL4FXTemporalScaler_SDK26>
+          @property (nonatomic, readonly) MTLTextureUsage reactiveMaskTextureUsage;
+          @property (nonatomic) NSUInteger colorContentOffsetX;
+          @property (nonatomic) NSUInteger colorContentOffsetY;
+          @property (nonatomic) NSUInteger depthContentOffsetX;
+          @property (nonatomic) NSUInteger depthContentOffsetY;
+          @property (nonatomic) NSUInteger motionContentOffsetX;
+          @property (nonatomic) NSUInteger motionContentOffsetY;
+          @property (nonatomic) NSUInteger reactiveMaskContentOffsetX;
+          @property (nonatomic) NSUInteger reactiveMaskContentOffsetY;
+          @property (nonatomic) NSUInteger outputOffsetX;
+          @property (nonatomic) NSUInteger outputOffsetY;
+          @end
+
+          @interface MTLFXTemporalScalerDescriptor (DS2SDK27Compatibility)
+          @property (nonatomic) BOOL outputResolutionMotionVectorsEnabled;
+          @end
+          '''
+              p.write_text(shim + s)
+          required = ("outputResolutionMotionVectorsEnabled", "reactiveMaskTextureUsage",
+                      "reactiveMaskContentOffsetX", "DS2_METALFX_IOS27_SDK_COMPAT")
+          if not all(x in p.read_text() for x in required):
+              raise SystemExit("MetalFX SDK compatibility shim validation failed")
+          print("Added iOS 27 MetalFX declarations for SDK 26; runtime availability guards remain intact")
+          PY
           bash dm/ios/tools/build_ipa.sh
           FW="$RUNNER_TEMP/framework-output/DmGame010071800BA98000.framework"
           test -x "$FW/DmGame010071800BA98000"
