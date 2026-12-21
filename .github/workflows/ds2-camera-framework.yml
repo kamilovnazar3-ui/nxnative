@@ -123,8 +123,7 @@ jobs:
           q["dl"] = "1"
           print(urllib.parse.urlunsplit((p.scheme, p.netloc, p.path, urllib.parse.urlencode(q), "")))
           PY
-          curl --location --fail --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o "$RUNNER_TEMP/xcodegen.zip"
-            "$(cat "$RUNNER_TEMP/ds2-url")" -o "$RUNNER_TEMP/Darksiders2-source.ipa"
+          curl --location --fail --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 "$(cat "$RUNNER_TEMP/ds2-url")" -o "$RUNNER_TEMP/Darksiders2-source.ipa"
           unzip -tq "$RUNNER_TEMP/Darksiders2-source.ipa"
 
       - name: Extract original modules and framework resources
