@@ -30,6 +30,16 @@ jobs:
           ref: pr/ds2-native-camera-touch
           path: camera-src
           persist-credentials: false
+          sparse-checkout: |
+            dm/ios/tools/extract_ipa_modules.py
+            dm/ios/tools/patch_ds2_camera.py
+            dm/ios/tools/ds2-camera-merge-00.chunk
+            dm/ios/tools/ds2-camera-merge-01.chunk
+            dm/ios/tools/ds2-camera-merge-02.chunk
+            dm/ios/tools/ds2-camera-merge-03.chunk
+            dm/ios/tools/ds2-camera-merge-04.chunk
+            dm/ios/tools/ds2-camera-merge-05.chunk
+          sparse-checkout-cone-mode: false
 
       - name: Select Xcode and install build dependencies
         run: |
