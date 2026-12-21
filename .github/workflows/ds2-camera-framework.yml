@@ -266,6 +266,7 @@ jobs:
           rsync -a "$NEW/" "$FW/"
           cp "$RUNNER_TEMP/ipa-original/profile.tsv" "$FW/profile.tsv"
           cp "$RUNNER_TEMP/ipa-original/game.manifest.json" "$FW/game.manifest.json"
+          if [ -f "$RUNNER_TEMP/ipa-original/dm/env.txt" ]; then cp "$RUNNER_TEMP/ipa-original/dm/env.txt" "$FW/dm/env.txt"; fi
           /usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier org.nxnative.010071800ba98000.DmGame' "$FW/Info.plist"
           /usr/libexec/PlistBuddy -c 'Set :CFBundleExecutable DmGame010071800BA98000' "$FW/Info.plist"
           /usr/libexec/PlistBuddy -c 'Set :DMTitleID 010071800BA98000' "$FW/Info.plist" || /usr/libexec/PlistBuddy -c 'Add :DMTitleID string 010071800BA98000' "$FW/Info.plist"
