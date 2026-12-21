@@ -324,27 +324,26 @@ jobs:
               raise SystemExit("MetalFX SDK compatibility declarations failed validation")
           print("Declared iOS 27 MetalFX protocol for SDK 26; runtime availability guards preserved")
           PY
-          # Xcode 26 SDK does not declare the iOS 27 CMMotionManager.deviceMotionBody API.
-          # Resolve its setter dynamically inside the existing iOS 27 availability guard.
+          # Xcode 26 SDK does not declare iOS 27 CMMotionManager.deviceMotionBody.
+          # Rewrite every assignment to a runtime setter and import objc_msgSend correctly.
           python3 - "$SRC/dm/ios/Sources/DmGamepad.m" <<'PY'
-          import pathlib, sys
+          import pathlib, re, sys
           p = pathlib.Path(sys.argv[1])
           s = p.read_text()
-          old = "g_motion.deviceMotionBody = body;"
-          new = '((void (*)(id, SEL, id))objc_msgSend)(g_motion, @selector(setDeviceMotionBody:), body);'
-          if old not in s:
-              raise SystemExit("Expected iOS 27 deviceMotionBody assignment not found")
-          s = s.replace(old, new)
-          import_line = "#import <CoreMotion/CoreMotion.h>"
+          pattern = re.compile(r'([A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)*)\\.deviceMotionBody\\s*=\\s*([^;]+);')
+          s, count = pattern.subn(lambda m: '((void (*)(id, SEL, id))objc_msgSend)(' + m.group(1) + ', @selector(setDeviceMotionBody:), ' + m.group(2) + ');', s)
+          if count < 2:
+              raise SystemExit(f"Expected both deviceMotionBody assignments; converted {count}")
           objc_import = "#import <objc/message.h>"
           if objc_import not in s:
-              if import_line not in s:
-                  raise SystemExit("CoreMotion import anchor not found")
-              s = s.replace(import_line, import_line + "\\n" + objc_import, 1)
-          if old in s or new not in s:
-              raise SystemExit("Dynamic deviceMotionBody compatibility patch failed validation")
+              lines = s.splitlines()
+              core = lines.index("#import <CoreMotion/CoreMotion.h>")
+              lines.insert(core + 1, objc_import)
+              s = "\\n".join(lines) + "\\n"
+          if "deviceMotionBody =" in s or objc_import not in s:
+              raise SystemExit("Core Motion runtime compatibility patch failed validation")
           p.write_text(s)
-          print("Applied runtime-resolved iOS 27 Core Motion body setter")
+          print(f"Converted {count} iOS 27 Core Motion assignments to runtime setter")
           PY
           bash dm/ios/tools/build_ipa.sh
           FW="$RUNNER_TEMP/framework-output/DmGame010071800BA98000.framework"
