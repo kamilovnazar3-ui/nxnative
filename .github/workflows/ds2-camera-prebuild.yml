@@ -27,7 +27,7 @@ jobs:
 
       - name: Download original IPA
         env:
-          DS2_IPA_URL: \${{ secrets.DS2_IPA_URL }}
+          DS2_IPA_URL: ${{ secrets.DS2_IPA_URL }}
         run: |
           set -euo pipefail
           python3 - <<'PY' > "$RUNNER_TEMP/ds2-url"
@@ -131,10 +131,10 @@ jobs:
         with:
           name: ds2-camera-prebuild
           path: |
-            \${{ runner.temp }}/ds2-extracted/
-            \${{ runner.temp }}/ds2-profile/
-            \${{ runner.temp }}/ds2-work/
-            \${{ runner.temp }}/ds2-profile-inputs.txt
-            \${{ runner.temp }}/ipa-inspect/
+            ${{ runner.temp }}/ds2-extracted/
+            ${{ runner.temp }}/ds2-profile/
+            ${{ runner.temp }}/ds2-work/
+            ${{ runner.temp }}/ds2-profile-inputs.txt
+            ${{ runner.temp }}/ipa-inspect/
           if-no-files-found: warn
           compression-level: 1
