@@ -266,8 +266,30 @@ jobs:
               shim = '''
           // DS2_METALFX_IOS27_SDK_COMPAT: iOS 27 MetalFX protocol absent from SDK 26.
           @protocol MTL4FXTemporalScaler <NSObject>
+          @property (nonatomic, readonly) NSUInteger inputWidth;
+          @property (nonatomic, readonly) NSUInteger inputHeight;
           @property (nonatomic, readonly) NSUInteger outputWidth;
           @property (nonatomic, readonly) NSUInteger outputHeight;
+          @property (nonatomic, readonly) NSUInteger inputContentWidth;
+          @property (nonatomic, readonly) NSUInteger inputContentHeight;
+          @property (nonatomic, readonly) id<MTLTexture> colorTexture;
+          @property (nonatomic, readonly) id<MTLTexture> depthTexture;
+          @property (nonatomic, readonly) id<MTLTexture> motionTexture;
+          @property (nonatomic, readonly) id<MTLTexture> outputTexture;
+          @property (nonatomic, readonly) id<MTLTexture> exposureTexture;
+          @property (nonatomic, readonly) id<MTLTexture> reactiveMaskTexture;
+          @property (nonatomic, readonly) MTLPixelFormat colorTextureFormat;
+          @property (nonatomic, readonly) MTLPixelFormat depthTextureFormat;
+          @property (nonatomic, readonly) MTLPixelFormat motionTextureFormat;
+          @property (nonatomic, readonly) MTLPixelFormat outputTextureFormat;
+          @property (nonatomic, readonly) MTLPixelFormat reactiveMaskTextureFormat;
+          @property (nonatomic, readonly) BOOL depthReversed;
+          @property (nonatomic, readonly) float jitterOffsetX;
+          @property (nonatomic, readonly) float jitterOffsetY;
+          @property (nonatomic, readonly) float motionVectorScaleX;
+          @property (nonatomic, readonly) float motionVectorScaleY;
+          @property (nonatomic, readonly) float preExposure;
+          @property (nonatomic, readonly) BOOL reset;
           @property (nonatomic, readonly) MTLTextureUsage colorTextureUsage;
           @property (nonatomic, readonly) MTLTextureUsage depthTextureUsage;
           @property (nonatomic, readonly) MTLTextureUsage motionTextureUsage;
