@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: ds2-camera-framework-v3
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build-framework-ipa:
@@ -43,8 +43,18 @@ jobs:
           set -euo pipefail
           SRC="$RUNNER_TEMP/nxnative-src"
           NX2="$RUNNER_TEMP/nx2apple-patches"
-          git clone https://github.com/seedds/nxnative.git "$SRC"
-          git clone --depth 1 https://github.com/LNPANDY/NX2Apple.git "$NX2"
+          git clone --filter=blob:none --no-checkout https://github.com/seedds/nxnative.git "$SRC"
+          git -C "$SRC" sparse-checkout init --no-cone
+          git clone --filter=blob:none --depth 1 --sparse https://github.com/LNPANDY/NX2Apple.git "$NX2"
+          git -C "$NX2" sparse-checkout set patches
+          {
+            printf '%s\\n' '/dm/host/**' '/dm/ios/**' '/dm/tools/**' '/dm/gfx/**' '/dm/games/game.py' '/dm/games/settings.py' '/dm/games/010071800BA98000/**' '/third_party/**' '/Makefile' '/.gitmodules' '/README.md'
+            for patch in "$NX2"/patches/*.patch; do
+              grep -h '^diff --git a/' "$patch" | awk '{ p=$3; sub(/^a\\//,"",p); print "/" p }'
+            done
+          } | sort -u > "$RUNNER_TEMP/sparse-patterns"
+          git -C "$SRC" sparse-checkout set --no-cone --stdin < "$RUNNER_TEMP/sparse-patterns"
+          git -C "$SRC" fetch --filter=blob:none origin "$UPSTREAM_REF"
           PATCH_BASE="$(tr -d '\r\n' < "$NX2/.upstream-ref")"
           test "$PATCH_BASE" = "$UPSTREAM_REF"
           git -C "$SRC" checkout "$UPSTREAM_REF"
