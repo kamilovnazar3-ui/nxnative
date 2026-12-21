@@ -17,7 +17,7 @@ concurrency:
 jobs:
   build-framework-ipa:
     name: Rebuild DmGame framework and repack original IPA
-    runs-on: xcode-27
+    runs-on: macos-26-intel
     timeout-minutes: 120
     env:
       GAME: 010071800BA98000
@@ -30,12 +30,25 @@ jobs:
           path: camera-src
           persist-credentials: false
 
-      - name: Install build dependencies
+      - name: Select Xcode and install build dependencies
         run: |
           set -euo pipefail
-          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+          echo 'DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer' >> "$GITHUB_ENV"
+          export DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version | grep -q '^26\\.'
+          curl --location --fail --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 \\
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip \\
+            -o "$RUNNER_TEMP/xcodegen.zip"
+          mkdir -p "$RUNNER_TEMP/xcodegen"
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
+          XCODEGEN_BIN=$(find "$RUNNER_TEMP/xcodegen" -type f -name xcodegen -print -quit)
+          test -n "$XCODEGEN_BIN"
+          chmod +x "$XCODEGEN_BIN"
+          echo "$(dirname "$XCODEGEN_BIN")" >> "$GITHUB_PATH"
+          "$XCODEGEN_BIN" --version
           python3 -m venv "$RUNNER_TEMP/build-venv"
-          "$RUNNER_TEMP/build-venv/bin/python" -m pip install --upgrade pip fonttools
+          "$RUNNER_TEMP/build-venv/bin/python" -m pip install --disable-pip-version-check --quiet fonttools
           echo "$RUNNER_TEMP/build-venv/bin" >> "$GITHUB_PATH"
 
       - name: Reconstruct the exact NX2Apple framework source
