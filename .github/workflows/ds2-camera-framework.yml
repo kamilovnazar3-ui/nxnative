@@ -85,7 +85,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/camera-conflicts"
           for commit in $CAMERA_COMMITS; do
             echo "Applying native camera change: $commit"
-            if git -C "$SRC" cherry-pick "$commit"; then
+            if git -C "$SRC" cherry-pick -X theirs "$commit"; then
               continue
             fi
             git -C "$SRC" status --short > "$RUNNER_TEMP/camera-conflicts/status.txt" || true
