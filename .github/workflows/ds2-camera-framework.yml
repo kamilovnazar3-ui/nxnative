@@ -71,9 +71,24 @@ jobs:
           git -C "$SRC" fetch --no-tags https://github.com/kamilovnazar3-ui/nxnative.git pr/ds2-native-camera-touch
           CAMERA_COMMITS="$(git -C "$SRC" rev-list --reverse 3984a082a48590ab1a5eba5ca5f23cc99abadc2e^..8775bb952fbf201cb184ef08c70a2e1d7013d7bf)"
           test -n "$CAMERA_COMMITS"
+          mkdir -p "$RUNNER_TEMP/camera-conflicts"
           for commit in $CAMERA_COMMITS; do
             echo "Applying native camera change: $commit"
-            git -C "$SRC" cherry-pick "$commit"
+            if git -C "$SRC" cherry-pick "$commit"; then
+              continue
+            fi
+            git -C "$SRC" status --short > "$RUNNER_TEMP/camera-conflicts/status.txt" || true
+            git -C "$SRC" diff --cc > "$RUNNER_TEMP/camera-conflicts/combined.diff" || true
+            while IFS= read -r conflicted; do
+              case "$conflicted" in
+                *dm/host/dm.h|*dm/host/hle_hid.c|*dm/ios/Sources/DmGamepad.m|*docs/env_switches.tsv)
+                  mkdir -p "$RUNNER_TEMP/camera-conflicts/$(dirname "$conflicted")"
+                  cp "$SRC/$conflicted" "$RUNNER_TEMP/camera-conflicts/$conflicted" || true
+                  ;;
+              esac
+            done < <(git -C "$SRC" diff --name-only --diff-filter=U)
+            echo "Camera patch conflicts captured for review."
+            exit 1
           done
           test -f "$SRC/dm/ios/project-framework.yml"
           test -f "$SRC/dm/ios/tools/gen_objc_namespace.py"
@@ -303,5 +318,6 @@ jobs:
             ${{ runner.temp }}/nxnative-src/dm/ios/Gen/
             ${{ runner.temp }}/ipa-original/
             ${{ runner.temp }}/ds2-extracted/
+            ${{ runner.temp }}/camera-conflicts/
           if-no-files-found: warn
           compression-level: 1
