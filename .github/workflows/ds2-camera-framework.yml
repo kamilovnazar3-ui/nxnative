@@ -43,25 +43,23 @@ jobs:
           NX2="$RUNNER_TEMP/nx2apple-patches"
           git clone https://github.com/seedds/nxnative.git "$SRC"
           git clone --depth 1 https://github.com/LNPANDY/NX2Apple.git "$NX2"
-          PATCH_BASE="$(tr -d '\\r\\n' < "$NX2/.upstream-ref")"
+          PATCH_BASE="$(tr -d '\r\n' < "$NX2/.upstream-ref")"
           test "$PATCH_BASE" = "$UPSTREAM_REF"
           git -C "$SRC" checkout "$UPSTREAM_REF"
           git -C "$SRC" config user.name "ChatGPT Build"
           git -C "$SRC" config user.email "build@users.noreply.github.com"
           while IFS= read -r patch; do
-            case "$patch" in ''|\\#*) continue ;; esac
+            case "$patch" in ''|\#*) continue ;; esac
             echo "Applying NX2Apple patch: $patch"
             git -C "$SRC" am -3 "$NX2/patches/$patch"
           done < "$NX2/patches/series"
           git -C "$SRC" fetch --no-tags https://github.com/kamilovnazar3-ui/nxnative.git pr/ds2-native-camera-touch
           CAMERA_COMMITS="$(git -C "$SRC" rev-list --reverse 3984a082a48590ab1a5eba5ca5f23cc99abadc2e^..8775bb952fbf201cb184ef08c70a2e1d7013d7bf)"
           test -n "$CAMERA_COMMITS"
-          while IFS= read -r commit; do
+          for commit in $CAMERA_COMMITS; do
             echo "Applying native camera change: $commit"
             git -C "$SRC" cherry-pick "$commit"
-          done <<EOF
-$CAMERA_COMMITS
-EOF
+          done
           test -f "$SRC/dm/ios/project-framework.yml"
           test -f "$SRC/dm/ios/tools/gen_objc_namespace.py"
           grep -q 'DM_FRAMEWORK_ONLY' "$SRC/dm/ios/tools/build_ipa.sh"
@@ -117,8 +115,8 @@ EOF
                       dest = out/'dm'/p[len(dm_prefix):]
                       dest.parent.mkdir(parents=True, exist_ok=True)
                       dest.write_bytes(z.read(p))
-              (out/'framework-path.txt').write_text(fw+'\\n')
-              (out/'app-path.txt').write_text(app+'\\n')
+              (out/'framework-path.txt').write_text(fw+'\n')
+              (out/'app-path.txt').write_text(app+'\n')
               print('Framework:', fw, 'executable:', exe)
               print('App:', app, app_plist.get('CFBundleIdentifier'))
               print('Framework bundle:', fw_plist.get('CFBundleIdentifier'))
@@ -147,11 +145,11 @@ EOF
           values = {}
           for line in profile.read_text().splitlines():
               if not line or line.startswith('#'): continue
-              k, _, v = line.partition('\\t')
+              k, _, v = line.partition('\t')
               values[k] = v.strip()
           def build_id(module):
               text = (patched/f'{module}.fixups.tsv').read_text()
-              m = re.search(r'^# BUILD_ID\\s+([^\\s]+)', text, re.M)
+              m = re.search(r'^# BUILD_ID\s+([^\s]+)', text, re.M)
               if not m: raise SystemExit(f'no build ID for {module}')
               return m.group(1)
           display = values.get('display_version','').split()
@@ -159,37 +157,37 @@ EOF
           modules = values.get('modules','main subsdk0 sdk')
           rows = [
             '# Reconstructed from the original Darksiders II framework profile.tsv',
-            'title_id\\t010071800BA98000',
-            'program_id\\t'+values.get('program_id','0x010071800BA98000'),
-            'name\\tDarksiders II Deathinitive Edition',
-            'ipa\\tDarksiders2.ipa',
-            'app_category\\tpublic.app-category.games',
-            f'build\\tv0\\t{version}\\t'+' '.join(f'{m}={build_id(m)}' for m in modules.split()),
-            'package\\tv0',
-            'shader_versions\\tv0',
-            'modules\\t'+modules,
-            'romfs_marker\\t'+values.get('romfs_marker','media/media.upak'),
-            'zip_store\\t.zs:.bwav:.metallib',
-            'mem_reserve\\t'+values.get('mem_reserve','0x100000000'),
-            'mem_alias\\t'+values.get('mem_alias','0x10000000'),
-            'mem_alias_align\\t'+values.get('mem_alias_align','0'),
-            'mem_stack\\t'+values.get('mem_stack','0x10000000'),
-            'app_pool\\t'+values.get('app_pool','0xcd500000'),
-            'mem_used\\t'+values.get('mem_used','0x4000000'),
-            'sys_resource\\t'+values.get('sys_resource','0x0'),
-            'mem_map_limit\\t'+values.get('mem_map_limit','-1'),
-            'fps_hold\\ton',
-            'snowdrop_pools\\t2048 512 1280',
-            'shader_note\\tDarksiders II Deathinitive Edition NVN shaders',
+            'title_id\t010071800BA98000',
+            'program_id\t'+values.get('program_id','0x010071800BA98000'),
+            'name\tDarksiders II Deathinitive Edition',
+            'ipa\tDarksiders2.ipa',
+            'app_category\tpublic.app-category.games',
+            f'build\tv0\t{version}\t'+' '.join(f'{m}={build_id(m)}' for m in modules.split()),
+            'package\tv0',
+            'shader_versions\tv0',
+            'modules\t'+modules,
+            'romfs_marker\t'+values.get('romfs_marker','media/media.upak'),
+            'zip_store\t.zs:.bwav:.metallib',
+            'mem_reserve\t'+values.get('mem_reserve','0x100000000'),
+            'mem_alias\t'+values.get('mem_alias','0x10000000'),
+            'mem_alias_align\t'+values.get('mem_alias_align','0'),
+            'mem_stack\t'+values.get('mem_stack','0x10000000'),
+            'app_pool\t'+values.get('app_pool','0xcd500000'),
+            'mem_used\t'+values.get('mem_used','0x4000000'),
+            'sys_resource\t'+values.get('sys_resource','0x0'),
+            'mem_map_limit\t'+values.get('mem_map_limit','-1'),
+            'fps_hold\ton',
+            'snowdrop_pools\t2048 512 1280',
+            'shader_note\tDarksiders II Deathinitive Edition NVN shaders',
           ]
-          (gd/'game.tsv').write_text('\\n'.join(rows)+'\\n')
+          (gd/'game.tsv').write_text('\n'.join(rows)+'\n')
           print((gd/'game.tsv').read_text())
           PY
           cp "$RUNNER_TEMP/ipa-original/dm/control.nacp" "$RUNNER_TEMP/ipa-original/control.nacp"
           mkdir -p "$RUNNER_TEMP/work/data/v0" "$RUNNER_TEMP/work/data/romfs/media" "$RUNNER_TEMP/work/msl/b-e35f77e5041d"
           cp "$RUNNER_TEMP/ipa-original/control.nacp" "$RUNNER_TEMP/work/data/v0/control.nacp"
           : > "$RUNNER_TEMP/work/data/romfs/media/media.upak"
-          printf 'game\\t%s\\ninputs\\td6c765f1d3ab\\n' "$GAME" > "$RUNNER_TEMP/work/msl/b-e35f77e5041d/inputs.tsv"
+          printf 'game\t%s\ninputs\td6c765f1d3ab\n' "$GAME" > "$RUNNER_TEMP/work/msl/b-e35f77e5041d/inputs.tsv"
           : > "$RUNNER_TEMP/work/msl/b-e35f77e5041d/main_b.metallib"
 
       - name: Build DmGame framework with native camera support
@@ -239,7 +237,7 @@ EOF
           /usr/libexec/PlistBuddy -c 'Set :CFBundleExecutable DmGame010071800BA98000' "$FW/Info.plist"
           /usr/libexec/PlistBuddy -c 'Set :DMTitleID 010071800BA98000' "$FW/Info.plist" || /usr/libexec/PlistBuddy -c 'Add :DMTitleID string 010071800BA98000' "$FW/Info.plist"
           /usr/libexec/PlistBuddy -c 'Set :CFBundleDisplayName Darksiders II Deathinitive Edition' "$FW/Info.plist"
-          if ! grep -q '^DM_DS2_CAMERA_TOUCH=1$' "$FW/dm/env.txt" 2>/dev/null; then printf '\\nDM_DS2_CAMERA_TOUCH=1\\n' >> "$FW/dm/env.txt"; fi
+          if ! grep -q '^DM_DS2_CAMERA_TOUCH=1$' "$FW/dm/env.txt" 2>/dev/null; then printf '\nDM_DS2_CAMERA_TOUCH=1\n' >> "$FW/dm/env.txt"; fi
           rm -rf "$FW/_CodeSignature"
           codesign --force --sign - --timestamp=none "$FW"
           codesign --force --sign - --timestamp=none "$APP"
