@@ -22,7 +22,7 @@ jobs:
     env:
       GAME: 010071800BA98000
       UPSTREAM_REF: 4a226034aec17df6577aa6a1b7dd2e41eddb97aa
-      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - name: Checkout camera implementation and IPA tools
         uses: actions/checkout@v4
