@@ -52,7 +52,7 @@ jobs:
           PATCH_BASE="$(tr -d '\r\n' < "$NX2/.upstream-ref")"
           test "$PATCH_BASE" = "$UPSTREAM_REF"
           {
-            printf '%s\n' '/dm/host/**' '/dm/ios/**' '/dm/tools/**' '/dm/gfx/**' '/dm/sanitizers/**' '/dm/games/game.py' '/dm/games/settings.py' '/dm/games/010071800BA98000/**' '/dm/games/010015100B514000/**' '/sanitizers/**' '/third_party/**' '/Makefile' '/.gitmodules' '/README.md'
+            printf '%s\n' '/dm/host/**' '/dm/ios/**' '/dm/tools/**' '/dm/gfx/**' '/dm/mac/**' '/dm/third_party/**' '/dm/sanitizers/**' '/dm/games/game.py' '/dm/games/settings.py' '/dm/games/010071800BA98000/**' '/dm/games/010015100B514000/**' '/sanitizers/**' '/third_party/**' '/Makefile' '/.gitmodules' '/README.md'
             for patch in "$NX2"/patches/*.patch; do
               grep -h '^diff --git a/' "$patch" | awk '{ p=$3; sub(/^a\//,"",p); print "/" p }'
             done
