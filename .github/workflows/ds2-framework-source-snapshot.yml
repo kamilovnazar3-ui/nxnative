@@ -70,6 +70,32 @@ jobs:
           git -C "$SRC" status --short > "$RUNNER_TEMP/source-status.txt"
           echo "Patched source head: $(cat "$RUNNER_TEMP/source-head.txt")"
 
+      - name: Validate framework-only build script and original shader reuse
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/nxnative-src/dm/ios/tools/build_ipa.sh" <<'PY'
+          import pathlib, subprocess, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          if "DM_FRAMEWORK_ONLY" not in s: raise SystemExit("NX2Apple framework-only build mode missing")
+          start = s.index("  # One chain version serves every game")
+          end = s.index('\\nif [ "$GFXAPI" = nvn ]', start)
+          trusted = '''  if [ "${DM_TRUST_PREBUILT_MSL:-0}" = 1 ]; then
+            [ "$GAME" = "010071800BA98000" ] && [ "$V" = "e35f77e5041d" ] && [ -f "$GD/c1_full.tsv" ] || die "DM_TRUST_PREBUILT_MSL is restricted to the verified Darksiders II profile and original shader chain"
+            t "trusting original Darksiders shader metadata and external Documents/msl/b-$V"
+          else
+            IN=$(DM_GAME="$GAME" "${DM_PYTHON:-python3}" "$DM/gfx/tools/dmsh_chain.py" --inputs) || die "dmsh_chain.py --inputs (game profile $GD)"
+            STAMP=$(lib_cat "$MSL_IOS/b-$V" inputs.tsv)
+            printf '%s\\n' "$STAMP" | grep -qxF "$(printf 'game\\t%s' "$GAME")" && printf '%s\\n' "$STAMP" | grep -qxF "$(printf 'inputs\\t%s' "$IN")" || die "the iOS shader libraries $MSL_IOS/b-$V do not match this profile's current shader inputs"
+            head -1 "$GD/c1_full.tsv" 2> /dev/null | grep -Eq "^# chain b-$V inputs $IN( |$)" || die "$GD/c1_full.tsv does not match the shader chain and input digest"
+          fi
+        fi
+'''
+          s = s[:start] + trusted + s[end:]
+          p.write_text(s)
+          subprocess.run(["bash", "-n", str(p)], check=True)
+          print("FRAMEWORK_BUILD_SCRIPT_OK")
+          PY
       - name: Upload framework source files for camera integration
         if: always()
         uses: actions/upload-artifact@v4
