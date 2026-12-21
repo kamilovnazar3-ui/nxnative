@@ -40,7 +40,7 @@ jobs:
           PATCH_BASE="$(tr -d '\r\n' < "$NX2/.upstream-ref")"
           test "$PATCH_BASE" = "$UPSTREAM_REF"
           {
-            printf '%s\n' '/dm/host/**' '/dm/ios/**' '/dm/tools/**' '/dm/gfx/**' '/dm/sanitizers/**' '/dm/games/game.py' '/dm/games/settings.py' '/dm/games/010071800BA98000/**' '/sanitizers/**' '/third_party/**' '/Makefile' '/.gitmodules' '/README.md'
+            printf '%s\n' '/dm/host/**' '/dm/ios/**' '/dm/tools/**' '/dm/gfx/**' '/dm/sanitizers/**' '/dm/games/game.py' '/dm/games/settings.py' '/dm/games/010071800BA98000/**' '/dm/games/010015100B514000/**' '/sanitizers/**' '/third_party/**' '/Makefile' '/.gitmodules' '/README.md'
             for patch in "$NX2"/patches/*.patch; do
               grep -h '^diff --git a/' "$patch" | awk '{ p=$3; sub(/^a\//,"",p); print "/" p }'
             done
@@ -55,6 +55,8 @@ jobs:
             echo "Applying $patch"
             git -C "$SRC" am -3 "$NX2/patches/$patch"
           done < "$NX2/patches/series"
+          git -C "$SRC" submodule sync --recursive
+          git -C "$SRC" submodule update --init --recursive
           cat camera-src/dm/ios/tools/ds2-camera-merge-*.chunk > "$RUNNER_TEMP/ds2-camera-merge.b64"
           python3 - "$RUNNER_TEMP/ds2-camera-merge.b64" "$RUNNER_TEMP/ds2-camera-merge.patch" <<'PY'
           import base64, gzip, pathlib, sys
@@ -65,7 +67,7 @@ jobs:
           PY
           git -C "$SRC" apply --check "$RUNNER_TEMP/ds2-camera-merge.patch"
           git -C "$SRC" apply "$RUNNER_TEMP/ds2-camera-merge.patch"
-          make -C "$SRC/dm/host/tests" GAME=010071800BA98000 -j3 run
+          make -C "$SRC/dm/host/tests" GAME=010015100B514000 -j3 run
           git -C "$SRC" log -1 --oneline > "$RUNNER_TEMP/source-head.txt"
           git -C "$SRC" status --short > "$RUNNER_TEMP/source-status.txt"
           echo "Patched source head: $(cat "$RUNNER_TEMP/source-head.txt")"
