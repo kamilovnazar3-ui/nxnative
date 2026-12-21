@@ -79,28 +79,15 @@ jobs:
             echo "Applying NX2Apple patch: $patch"
             git -C "$SRC" am -3 "$NX2/patches/$patch"
           done < "$NX2/patches/series"
-          git -C "$SRC" fetch --no-tags https://github.com/kamilovnazar3-ui/nxnative.git pr/ds2-native-camera-touch
-          CAMERA_COMMITS="$(git -C "$SRC" rev-list --reverse 3984a082a48590ab1a5eba5ca5f23cc99abadc2e^..8775bb952fbf201cb184ef08c70a2e1d7013d7bf)"
-          test -n "$CAMERA_COMMITS"
-          mkdir -p "$RUNNER_TEMP/camera-conflicts"
-          for commit in $CAMERA_COMMITS; do
-            echo "Applying native camera change: $commit"
-            if git -C "$SRC" cherry-pick -X theirs "$commit"; then
-              continue
-            fi
-            git -C "$SRC" status --short > "$RUNNER_TEMP/camera-conflicts/status.txt" || true
-            git -C "$SRC" diff --cc > "$RUNNER_TEMP/camera-conflicts/combined.diff" || true
-            while IFS= read -r conflicted; do
-              case "$conflicted" in
-                *dm/host/dm.h|*dm/host/hle_hid.c|*dm/ios/Sources/DmGamepad.m|*docs/env_switches.tsv)
-                  mkdir -p "$RUNNER_TEMP/camera-conflicts/$(dirname "$conflicted")"
-                  cp "$SRC/$conflicted" "$RUNNER_TEMP/camera-conflicts/$conflicted" || true
-                  ;;
-              esac
-            done < <(git -C "$SRC" diff --name-only --diff-filter=U)
-            echo "Camera patch conflicts captured for review."
-            exit 1
-          done
+          python3 - "camera-src/dm/ios/tools/ds2-camera-merge.patch.gz.b64" "$RUNNER_TEMP/ds2-camera-merge.patch" <<'PY'
+          import base64, gzip, pathlib, sys
+          encoded = pathlib.Path(sys.argv[1]).read_text().strip()
+          patch = gzip.decompress(base64.b64decode(encoded, validate=True))
+          pathlib.Path(sys.argv[2]).write_bytes(patch)
+          print("Decoded camera integration patch:", len(patch), "bytes")
+          PY
+          git -C "$SRC" apply --check "$RUNNER_TEMP/ds2-camera-merge.patch"
+          git -C "$SRC" apply "$RUNNER_TEMP/ds2-camera-merge.patch"
           test -f "$SRC/dm/ios/project-framework.yml"
           test -f "$SRC/dm/ios/tools/gen_objc_namespace.py"
           grep -q 'DM_FRAMEWORK_ONLY' "$SRC/dm/ios/tools/build_ipa.sh"
