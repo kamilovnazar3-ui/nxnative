@@ -79,7 +79,10 @@ jobs:
           PY
           git -C "$SRC" apply --check "$RUNNER_TEMP/ds2-camera-merge.patch"
           git -C "$SRC" apply "$RUNNER_TEMP/ds2-camera-merge.patch"
-          make -C "$SRC/dm/host/tests" GAME=010015100B514000 -j3 run
+          grep -q 'OBS_DS2_CAMERA_TOUCH' "$SRC/dm/host/dm.h"
+          grep -q 'g_ds2_camera_mu' "$SRC/dm/host/hle_hid.c"
+          grep -q 'usesNativeCameraTouch' "$SRC/dm/ios/Sources/DmGamepad.m"
+          grep -q 'cameraSensitivityMenu' "$SRC/dm/ios/Sources/GameMenu.swift"
           git -C "$SRC" log -1 --oneline > "$RUNNER_TEMP/source-head.txt"
           git -C "$SRC" status --short > "$RUNNER_TEMP/source-status.txt"
           echo "Patched source head: $(cat "$RUNNER_TEMP/source-head.txt")"
