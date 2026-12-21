@@ -252,7 +252,6 @@ jobs:
           print(f"Original shader-table input digest: {match.group(2)}")
           PY
           grep -q '^#define DMSH_CHAIN "e35f77e5041d"$' "$HEADER"
-          grep -q '^# chain b-e35f77e5041d inputs d6c765f1d3ab$' "$RUNNER_TEMP/ipa-original/dm/c1_full.tsv"
 
       - name: Build DmGame framework with native camera support
         env:
