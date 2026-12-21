@@ -254,21 +254,25 @@ jobs:
           export DM_TEAM_ID=0000000000
           export DM_PARTIAL_SHADERS=1
           export DM_LANG=en-US
-          # Xcode 26.6 ships the iOS 26.5 SDK. Declare iOS 27 MetalFX selectors
-          # while preserving the original call sites and their @available guards.
+          # Xcode 26.6 ships the iOS 26.5 SDK. Declare the iOS 27 protocol
+          # and descriptor property used by this source; preserve runtime availability guards.
           python3 - "$SRC/dm/gfx/nvn/nvn_mtl.m" <<'PY'
           import pathlib, sys
           p = pathlib.Path(sys.argv[1])
           s = p.read_text()
           marker = "DS2_METALFX_IOS27_SDK_COMPAT"
           if marker not in s:
+          
               shim = '''
-          // DS2_METALFX_IOS27_SDK_COMPAT: compile iOS 27 MetalFX call sites with SDK 26.
-          #define MTL4FXTemporalScaler MTL4FXTemporalScaler_SDK26
-          #import <MetalFX/MetalFX.h>
-          #undef MTL4FXTemporalScaler
-
-          @protocol MTL4FXTemporalScaler <MTL4FXTemporalScaler_SDK26>
+          // DS2_METALFX_IOS27_SDK_COMPAT: iOS 27 MetalFX protocol absent from SDK 26.
+          @protocol MTL4FXTemporalScaler <NSObject>
+          @property (nonatomic, readonly) NSUInteger outputWidth;
+          @property (nonatomic, readonly) NSUInteger outputHeight;
+          @property (nonatomic, readonly) MTLTextureUsage colorTextureUsage;
+          @property (nonatomic, readonly) MTLTextureUsage depthTextureUsage;
+          @property (nonatomic, readonly) MTLTextureUsage motionTextureUsage;
+          @property (nonatomic, readonly) MTLTextureUsage outputTextureUsage;
+          @property (nonatomic, readonly) MTLTextureUsage reactiveTextureUsage;
           @property (nonatomic, readonly) MTLTextureUsage reactiveMaskTextureUsage;
           @property (nonatomic) NSUInteger colorContentOffsetX;
           @property (nonatomic) NSUInteger colorContentOffsetY;
@@ -281,17 +285,16 @@ jobs:
           @property (nonatomic) NSUInteger outputOffsetX;
           @property (nonatomic) NSUInteger outputOffsetY;
           @end
-
           @interface MTLFXTemporalScalerDescriptor (DS2SDK27Compatibility)
           @property (nonatomic) BOOL outputResolutionMotionVectorsEnabled;
           @end
           '''
               p.write_text(shim + s)
-          required = ("outputResolutionMotionVectorsEnabled", "reactiveMaskTextureUsage",
-                      "reactiveMaskContentOffsetX", "DS2_METALFX_IOS27_SDK_COMPAT")
+          required = ("@protocol MTL4FXTemporalScaler <NSObject>",
+                      "outputResolutionMotionVectorsEnabled", "reactiveMaskTextureUsage")
           if not all(x in p.read_text() for x in required):
-              raise SystemExit("MetalFX SDK compatibility shim validation failed")
-          print("Added iOS 27 MetalFX declarations for SDK 26; runtime availability guards remain intact")
+              raise SystemExit("MetalFX SDK compatibility declarations failed validation")
+          print("Declared iOS 27 MetalFX protocol for SDK 26; runtime availability guards preserved")
           PY
           bash dm/ios/tools/build_ipa.sh
           FW="$RUNNER_TEMP/framework-output/DmGame010071800BA98000.framework"
