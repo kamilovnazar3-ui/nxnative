@@ -36,10 +36,8 @@ jobs:
           echo 'DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer' >> "$GITHUB_ENV"
           export DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer
           xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version | grep -q '^26\\.'
-          curl --location --fail --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 \\
-            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip \\
-            -o "$RUNNER_TEMP/xcodegen.zip"
+          xcrun --sdk iphoneos --show-sdk-version | grep -q '^26'
+          curl --location --fail --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o "$RUNNER_TEMP/xcodegen.zip"
           mkdir -p "$RUNNER_TEMP/xcodegen"
           unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
           XCODEGEN_BIN=$(find "$RUNNER_TEMP/xcodegen" -type f -name xcodegen -print -quit)
@@ -125,7 +123,7 @@ jobs:
           q["dl"] = "1"
           print(urllib.parse.urlunsplit((p.scheme, p.netloc, p.path, urllib.parse.urlencode(q), "")))
           PY
-          curl --location --fail --retry 3 --retry-all-errors --connect-timeout 30 --max-time 900 \
+          curl --location --fail --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o "$RUNNER_TEMP/xcodegen.zip"
             "$(cat "$RUNNER_TEMP/ds2-url")" -o "$RUNNER_TEMP/Darksiders2-source.ipa"
           unzip -tq "$RUNNER_TEMP/Darksiders2-source.ipa"
 
