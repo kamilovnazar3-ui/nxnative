@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   group: ds2-camera-framework-v9
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-framework-ipa:
@@ -110,6 +110,77 @@ jobs:
           test -f "$SRC/dm/ios/tools/gen_objc_namespace.py"
           grep -q 'DM_FRAMEWORK_ONLY' "$SRC/dm/ios/tools/build_ipa.sh"
           echo "Framework source ready at $(git -C "$SRC" rev-parse --short HEAD)"
+
+      - name: Fix Darksiders II camera object pointer and add touch diagnostics
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/nxnative-src/dm/host/hle_hid.c" "$RUNNER_TEMP/nxnative-src/dm/ios/Sources/DmGamepad.m" <<'PY'
+          import pathlib, sys
+          hid, pad = map(pathlib.Path, sys.argv[1:])
+          s = hid.read_text()
+          old = """static void ds2_camera_touch_observe(uint64_t *regs, int param) {
+              (void)param;
+              uintptr_t state = (uintptr_t)regs[20];
+              if (!state || state > UINTPTR_MAX - 0xA7 ||
+                  !dm_guest_as_contains(state + 0xA0) || !dm_guest_as_contains(state + 0xA7) ||
+                  !atomic_load_explicit(&g_ds2_camera_pending, memory_order_acquire)) return;
+          """
+          new = """static _Atomic bool g_ds2_camera_logged;
+          static void ds2_camera_touch_observe(uint64_t *regs, int param) {
+              (void)param;
+              // At the patched instruction the game is about to execute LDR X0,[X0,#0x30].
+              // X20 still holds the owner object; its +0x30 field is the actual camera-state pointer.
+              uintptr_t owner = (uintptr_t)regs[20];
+              if (!owner || owner > UINTPTR_MAX - 0x37 ||
+                  !dm_guest_as_contains(owner + 0x30) || !dm_guest_as_contains(owner + 0x37) ||
+                  !atomic_load_explicit(&g_ds2_camera_pending, memory_order_acquire)) return;
+              uintptr_t state = 0;
+              memcpy(&state, (const void *)(owner + 0x30), sizeof state);
+              if (!state || state > UINTPTR_MAX - 0xA7 ||
+                  !dm_guest_as_contains(state + 0xA0) || !dm_guest_as_contains(state + 0xA7)) return;
+          """
+          if old not in s:
+              raise SystemExit("Expected camera observation body not found; source differs")
+          s = s.replace(old, new, 1)
+          old2 = """              float sensitivity = atomic_load_explicit(&g_ds2_camera_sensitivity, memory_order_acquire);
+              angles[0] += dx * sensitivity;
+              angles[1] -= dy * sensitivity;
+          }
+          """
+          new2 = """              float sensitivity = atomic_load_explicit(&g_ds2_camera_sensitivity, memory_order_acquire);
+              angles[0] += dx * sensitivity;
+              angles[1] -= dy * sensitivity;
+              if (!atomic_exchange_explicit(&g_ds2_camera_logged, true, memory_order_relaxed))
+                  LOG("DS2 camera touch applied: owner=%#llx state=%#llx dx=%.4f dy=%.4f sensitivity=%.2f",
+                      (unsigned long long)owner, (unsigned long long)state, dx, dy, sensitivity);
+          }
+          """
+          if old2 not in s:
+              raise SystemExit("Expected camera angle update not found; source differs")
+          s = s.replace(old2, new2, 1)
+          hid.write_text(s)
+          p = pad.read_text()
+          needle = """    _cameraTouchLast = dm_game_touch_point(_layout.game, p);
+              _cameraTouchActive = YES;
+              [_owner setObject:@(C_CAMERA) forKey:t];
+          """
+          replacement = """    _cameraTouchLast = dm_game_touch_point(_layout.game, p);
+              _cameraTouchActive = YES;
+              static _Atomic bool loggedCameraTouchStart;
+              if (!atomic_exchange_explicit(&loggedCameraTouchStart, true, memory_order_relaxed))
+                  LOG("front end: Darksiders II native camera touch began at %.3f,%.3f",
+                      (double)_cameraTouchLast.x, (double)_cameraTouchLast.y);
+              [_owner setObject:@(C_CAMERA) forKey:t];
+          """
+          if needle not in p:
+              raise SystemExit("Expected native camera touch start not found; source differs")
+          p = p.replace(needle, replacement, 1)
+          pad.write_text(p)
+          print("Patched camera owner->state pointer dereference and added one-shot touch diagnostics")
+          PY
+          grep -q 'owner + 0x30' "$RUNNER_TEMP/nxnative-src/dm/host/hle_hid.c"
+          grep -q 'DS2 camera touch applied' "$RUNNER_TEMP/nxnative-src/dm/host/hle_hid.c"
+          grep -q 'native camera touch began' "$RUNNER_TEMP/nxnative-src/dm/ios/Sources/DmGamepad.m"
 
       - name: Download original Darksiders II IPA
         env:
