@@ -11,13 +11,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: ds2-camera-framework-v4
+  group: ds2-camera-framework-v5
   cancel-in-progress: false
 
 jobs:
   build-framework-ipa:
     name: Rebuild DmGame framework and repack original IPA
-    runs-on: macos-26-intel
+    runs-on: macos-15-intel
     timeout-minutes: 120
     env:
       GAME: 010071800BA98000
@@ -33,7 +33,7 @@ jobs:
       - name: Select Xcode and install build dependencies
         run: |
           set -euo pipefail
-          echo 'DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer' >> "$GITHUB_ENV"
+          echo 'DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer' >> "$GITHUB_ENV"
           export DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version | grep -q '^26'
@@ -114,18 +114,14 @@ jobs:
           python3 - <<'PY' > "$RUNNER_TEMP/ds2-url"
           import os, urllib.parse
           u = os.environ.get("DS2_IPA_URL", "").strip()
-          if not u:
-              raise SystemExit("DS2_IPA_URL secret is missing")
+          if not u: raise SystemExit("DS2_IPA_URL secret is missing")
           p = urllib.parse.urlsplit(u)
-          if p.hostname not in ("www.dropbox.com", "dropbox.com"):
-              raise SystemExit("DS2_IPA_URL must be a Dropbox shared-file URL")
           q = dict(urllib.parse.parse_qsl(p.query, keep_blank_values=True))
           q["dl"] = "1"
           print(urllib.parse.urlunsplit((p.scheme, p.netloc, p.path, urllib.parse.urlencode(q), "")))
           PY
-          curl --location --fail --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 "$(cat "$RUNNER_TEMP/ds2-url")" -o "$RUNNER_TEMP/Darksiders2-source.ipa"
+          curl --location --fail --retry 3 --retry-all-errors --connect-timeout 30 --max-time 900 "$(cat "$RUNNER_TEMP/ds2-url")" -o "$RUNNER_TEMP/Darksiders2-source.ipa"
           unzip -tq "$RUNNER_TEMP/Darksiders2-source.ipa"
-
       - name: Extract original modules and framework resources
         run: |
           set -euo pipefail
