@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ds2-camera-prebuild
+  group: ds2-camera-prebuild-v2
   cancel-in-progress: false
 
 jobs:
