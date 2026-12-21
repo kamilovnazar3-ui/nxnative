@@ -34,8 +34,10 @@ jobs:
       - name: Select Xcode and install build dependencies
         run: |
           set -euo pipefail
+          echo 'DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer' >> "$GITHUB_ENV"
+          export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
           xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version
+          xcrun --sdk iphoneos --show-sdk-version | grep -q '^26'
           curl --location --fail --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o "$RUNNER_TEMP/xcodegen.zip"
           mkdir -p "$RUNNER_TEMP/xcodegen"
           unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
