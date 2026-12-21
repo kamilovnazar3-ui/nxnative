@@ -226,6 +226,7 @@ jobs:
           printf 'game\t%s\ninputs\td6c765f1d3ab\n' "$GAME" > "$RUNNER_TEMP/work/msl/b-e35f77e5041d/inputs.tsv"
           : > "$RUNNER_TEMP/work/msl/b-e35f77e5041d/main_b.metallib"
 
+      # Preserve the shader ABI embedded in the original Darksiders II ROMFS.
       - name: Pin Darksiders II shader ABI to original IPA chain
         run: |
           set -euo pipefail
