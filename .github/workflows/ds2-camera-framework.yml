@@ -289,8 +289,12 @@ jobs:
           @property (nonatomic) BOOL outputResolutionMotionVectorsEnabled;
           @end
           '''
-              p.write_text(shim + s)
-          required = ("@protocol MTL4FXTemporalScaler <NSObject>",
+              import_line = "#import <MetalFX/MetalFX.h>"
+              if import_line not in s:
+                  raise SystemExit("MetalFX import anchor not found")
+              s = s.replace(import_line, import_line + "\\n" + shim, 1)
+              p.write_text(s)
+          required = ("#import <MetalFX/MetalFX.h>\\n\\n// DS2_METALFX_IOS27_SDK_COMPAT", "@protocol MTL4FXTemporalScaler <NSObject>",
                       "outputResolutionMotionVectorsEnabled", "reactiveMaskTextureUsage")
           if not all(x in p.read_text() for x in required):
               raise SystemExit("MetalFX SDK compatibility declarations failed validation")
