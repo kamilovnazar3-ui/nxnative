@@ -219,7 +219,6 @@ jobs:
             'mem_map_limit\t'+values.get('mem_map_limit','-1'),
             'fps_hold\ton',
             'snowdrop_pools\t2048 512 1280',
-            'shader_note\tDarksiders II Deathinitive Edition NVN shaders',
           ]
           (gd/'game.tsv').write_text('\n'.join(rows)+'\n')
           print((gd/'game.tsv').read_text())
@@ -249,8 +248,24 @@ jobs:
           SRC="$RUNNER_TEMP/nxnative-src"
           python3 - "$SRC/dm/ios/tools/build_ipa.sh" <<'PY'
           import pathlib, sys
-          p=pathlib.Path(sys.argv[1]); s=p.read_text()
-          s=s.replace('PRODUCT_BUNDLE_IDENTIFIER="$DM_BUNDLE_ID.game"','PRODUCT_BUNDLE_IDENTIFIER="$DM_BUNDLE_ID.DmGame"')
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          s = s.replace('PRODUCT_BUNDLE_IDENTIFIER="$DM_BUNDLE_ID.game"', 'PRODUCT_BUNDLE_IDENTIFIER="$DM_BUNDLE_ID.DmGame"')
+          start = s.index('  # One chain version serves every game')
+          end = s.index('\nif [ "$GFXAPI" = nvn ]', start)
+          trusted = '''  if [ "${DM_TRUST_PREBUILT_MSL:-0}" = 1 ]; then
+            [ "$GAME" = "010071800BA98000" ] && [ "$V" = "e35f77e5041d" ] && [ -f "$GD/c1_full.tsv" ] || die "DM_TRUST_PREBUILT_MSL is restricted to the verified Darksiders II profile and original shader chain"
+            t "trusting original Darksiders shader metadata and external Documents/msl/b-$V"
+          else
+            IN=$(DM_GAME="$GAME" "${DM_PYTHON:-python3}" "$DM/gfx/tools/dmsh_chain.py" --inputs) || die "dmsh_chain.py --inputs (game profile $GD)"
+            STAMP=$(lib_cat "$MSL_IOS/b-$V" inputs.tsv)
+            printf '%s\\n' "$STAMP" | grep -qxF "$(printf 'game\\t%s' "$GAME")" && printf '%s\\n' "$STAMP" | grep -qxF "$(printf 'inputs\\t%s' "$IN")" || die "the iOS shader libraries $MSL_IOS/b-$V do not match this profile's current shader inputs"
+            head -1 "$GD/c1_full.tsv" 2> /dev/null | grep -Eq "^# chain b-$V inputs $IN( |$)" || die "$GD/c1_full.tsv does not match the shader chain and input digest"
+          fi
+        fi
+'''
+          s = s[:start] + trusted + s[end:]
+          if 'DM_TRUST_PREBUILT_MSL' not in s: raise SystemExit('failed to patch trusted original shader-chain mode')
           p.write_text(s)
           PY
           cd "$SRC"
