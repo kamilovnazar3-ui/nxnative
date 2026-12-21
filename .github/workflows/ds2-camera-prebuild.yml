@@ -102,7 +102,7 @@ jobs:
           digest = Path(sys.argv[2]).read_text(encoding="utf-8").strip()
           lines = table.read_text(encoding="utf-8").splitlines()
           if lines == ["# chain b-e35f77e5041d inputs"]:
-              table.write_text(f"# chain b-e35f77e5041d inputs {digest}\\n", encoding="utf-8")
+              table.write_text("# chain b-e35f77e5041d inputs " + digest + chr(10), encoding="utf-8")
               print("Generated empty c1_full stamp; source IPA had no prebuilt full pipeline rows.")
           elif not re.fullmatch(r"# chain b-e35f77e5041d inputs [0-9a-f]{12}", lines[0] if lines else ""):
               raise SystemExit("Unexpected c1_full header: "+(lines[0] if lines else "<empty>"))
