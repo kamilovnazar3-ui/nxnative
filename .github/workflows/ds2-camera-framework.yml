@@ -331,7 +331,7 @@ jobs:
           p = pathlib.Path(sys.argv[1])
           s = p.read_text()
           old = "g_motion.deviceMotionBody = body;"
-          new = '((void (*)(id, SEL, id))objc_msgSend)(g_motion, sel_registerName("setDeviceMotionBody:"), body);'
+          new = '((void (*)(id, SEL, id))objc_msgSend)(g_motion, @selector(setDeviceMotionBody:), body);'
           if old not in s:
               raise SystemExit("Expected iOS 27 deviceMotionBody assignment not found")
           s = s.replace(old, new)
