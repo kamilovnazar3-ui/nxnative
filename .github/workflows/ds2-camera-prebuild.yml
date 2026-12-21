@@ -30,20 +30,17 @@ jobs:
           DS2_IPA_URL: ${{ secrets.DS2_IPA_URL }}
         run: |
           set -euo pipefail
-          python3 - <<'PY' > "$RUNNER_TEMP/ds2-url"
-          import os, urllib.parse
-          u = os.environ.get("DS2_IPA_URL", "").strip()
-          if not u:
-              raise SystemExit("DS2_IPA_URL secret is missing")
-          p = urllib.parse.urlsplit(u)
-          if p.hostname not in ("www.dropbox.com", "dropbox.com"):
-              raise SystemExit("DS2_IPA_URL must be a Dropbox shared-file URL")
-          q = dict(urllib.parse.parse_qsl(p.query, keep_blank_values=True))
+          if [ -z "${DS2_IPA_URL:-}" ]; then echo "::error::DS2_IPA_URL is missing"; exit 1; fi
+          DOWNLOAD_URL=$(python3 - "$DS2_IPA_URL" <<'PY'
+          import sys
+          from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
+          u = urlsplit(sys.argv[1])
+          q = dict(parse_qsl(u.query, keep_blank_values=True))
           q["dl"] = "1"
-          print(urllib.parse.urlunsplit((p.scheme, p.netloc, p.path, urllib.parse.urlencode(q), "")))
+          print(urlunsplit((u.scheme, u.netloc, u.path, urlencode(q), u.fragment)))
           PY
-          curl --location --fail --retry 3 --retry-all-errors --connect-timeout 30 --max-time 900 \
-            "$(cat "$RUNNER_TEMP/ds2-url")" -o "$RUNNER_TEMP/Darksiders2-source.ipa"
+          )
+          curl --location --fail --silent --show-error --retry 3 --retry-all-errors --connect-timeout 30 --max-time 900 "$DOWNLOAD_URL" -o "$RUNNER_TEMP/Darksiders2-source.ipa"
           file "$RUNNER_TEMP/Darksiders2-source.ipa"
           unzip -tq "$RUNNER_TEMP/Darksiders2-source.ipa"
 
