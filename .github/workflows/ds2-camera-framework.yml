@@ -465,3 +465,5 @@ jobs:
             ${{ runner.temp }}/camera-conflicts/
           if-no-files-found: warn
           compression-level: 1
+
+# Temporary same-repository PR trigger for the verified Darksiders II shader-chain rebuild.
