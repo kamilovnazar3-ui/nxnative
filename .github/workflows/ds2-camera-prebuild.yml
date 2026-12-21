@@ -2,6 +2,10 @@ name: Darksiders II camera IPA prebuild
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ds2-camera-prebuild.yml'
 
 permissions:
   contents: read
